@@ -1,12 +1,8 @@
-// toolboxes/audio/tests/audio_robustness_test.cpp
+// modules/audio/tests/audio_robustness_test.cpp
 #include <keel/core.h>
+#include <keel/io.h>
 #include <gtest/gtest.h>
-#include "../src/io/wav_codec.hpp"
-#include "../src/io/flac_codec.hpp"
-#include "../src/io/mp3_codec.hpp"
-#include "../src/io/aiff_codec.hpp"
-#include "../src/io/au_codec.hpp"
-#include "../src/io/midi_codec.hpp"
+#include <numkit/audio/io/audio_io.hpp>
 #include <numkit/value/error.hpp>
 #include <vector>
 
@@ -15,45 +11,34 @@ using namespace numkit::audio;
 
 TEST(AudioRobustnessTest, EmptyAndTinyBuffersThrowCleanly) {
     const keel::u8 tiny[] = "RIF";
-    EXPECT_THROW(readWav(nullptr, 0), Error);
-    EXPECT_THROW(readWav(tiny, 3), Error);
-    EXPECT_THROW(peekWav(tiny, 3), Error);
+    keel::MemoryReader emptyReader(nullptr, 0);
+    keel::MemoryReader tinyReader(tiny, 3);
 
-    EXPECT_THROW(readFlac(nullptr, 0), Error);
-    EXPECT_THROW(readFlac(tiny, 3), Error);
-    EXPECT_THROW(peekFlac(tiny, 3), Error);
+    EXPECT_THROW(audioread(emptyReader), Error);
+    EXPECT_THROW(audioread(tinyReader), Error);
+    EXPECT_THROW(audioinfo(emptyReader), Error);
+    EXPECT_THROW(audioinfo(tinyReader), Error);
 
-    EXPECT_THROW(readMp3(nullptr, 0), Error);
-    EXPECT_THROW(readMp3(tiny, 3), Error);
-    EXPECT_THROW(peekMp3(tiny, 3), Error);
-
-    EXPECT_THROW(readAiff(nullptr, 0), Error);
-    EXPECT_THROW(readAiff(tiny, 3), Error);
-    EXPECT_THROW(peekAiff(tiny, 3), Error);
-
-    EXPECT_THROW(readAu(nullptr, 0), Error);
-    EXPECT_THROW(readAu(tiny, 3), Error);
-    EXPECT_THROW(peekAu(tiny, 3), Error);
-
-    EXPECT_THROW(readMidi(nullptr, 0), Error);
-    EXPECT_THROW(readMidi(tiny, 3), Error);
-    EXPECT_THROW(peekMidi(tiny, 3), Error);
+    EXPECT_THROW(midiread(emptyReader), Error);
+    EXPECT_THROW(midiread(tinyReader), Error);
+    EXPECT_THROW(midiinfo(emptyReader), Error);
+    EXPECT_THROW(midiinfo(tinyReader), Error);
 }
 
 TEST(AudioRobustnessTest, TruncatedWavDataThrows) {
     Value y = Value::matrix(100, 1, ValueType::DOUBLE);
-    auto bytes = writeWavToBytes(y, 44100.0, 16);
+    auto bytes = audiowriteToBytes(y, 44100.0, "wav", 16);
     EXPECT_GT(bytes.size(), 44u);
 
-    // Truncate the payload by 50 bytes
     std::vector<keel::u8> truncated(bytes.begin(), bytes.end() - 50);
-    EXPECT_THROW(readWav(truncated.data(), truncated.size()), Error);
+    keel::MemoryReader reader(truncated.data(), truncated.size());
+    EXPECT_THROW(audioread(reader), Error);
 }
 
 TEST(AudioRobustnessTest, ExtremeSampleRatesAndMultiChannel) {
     const keel::usize N = 100;
-    const keel::usize C = 6; // 5.1 surround 6-channel
-    const double Fs = 192000.0; // 192 kHz studio rate
+    const keel::usize C = 6;
+    const double Fs = 192000.0;
 
     Value y = Value::matrix(N, C, ValueType::DOUBLE);
     double *p = y.doubleDataMut();
@@ -63,8 +48,9 @@ TEST(AudioRobustnessTest, ExtremeSampleRatesAndMultiChannel) {
         }
     }
 
-    auto bytes = writeWavToBytes(y, Fs, 24);
-    AudioData d = readWav(bytes.data(), bytes.size());
+    auto bytes = audiowriteToBytes(y, Fs, "wav", 24);
+    keel::MemoryReader reader(bytes.as_ref());
+    AudioData d = audioread(reader);
     EXPECT_EQ(d.numChannels, 6u);
     EXPECT_DOUBLE_EQ(d.sampleRate, 192000.0);
     EXPECT_EQ(d.totalSamples, N);

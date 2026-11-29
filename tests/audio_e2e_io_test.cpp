@@ -1,5 +1,6 @@
 // toolboxes/audio/tests/audio_e2e_io_test.cpp
 #include <gtest/gtest.h>
+#include <numkit/audio/io/audio_io.hpp>
 #include <numkit/core/standard_library.hpp>
 #include <numkit/core/standard_engine.hpp>
 #include <numkit/sys/vfs.hpp>
@@ -107,4 +108,94 @@ TEST_F(AudioE2EIoTest, RejectsEmptyAndInvalidParameters) {
     EXPECT_THROW(engine_->eval("spectralFlux([4 1; 3 2; 2 3; 1 4], [100; 200; 300; 400], 'NormType', []);"), numkit::Error);
     EXPECT_THROW(engine_->eval("pitch(zeros(1600, 1), 8000, 'Range', 'ab');"), numkit::Error);
     EXPECT_THROW(engine_->eval("pitch(zeros(1600, 1), 8000, 'Range', [NaN 400]);"), numkit::Error);
+}
+
+namespace {
+
+class CountingRangeReader final : public keel::ByteReader {
+public:
+    CountingRangeReader(const keel::Array<keel::u8> &data, keel::u64 &bytesReadOut) noexcept
+        : data_(data), bytesRead_(bytesReadOut) {}
+
+    [[nodiscard]] keel::u64 size() const noexcept override {
+        return keel::as<keel::u64>(data_.size());
+    }
+
+    [[nodiscard]] keel::Result<keel::usize> read_at(keel::u64 offset,
+                                                    keel::MutArrayRef<keel::u8> buf) const noexcept override {
+        if (buf.empty() || offset >= size()) return keel::usize{0};
+        const keel::usize off = keel::as<keel::usize>(offset);
+        const keel::usize avail = data_.size() - off;
+        const keel::usize n = (buf.size() < avail) ? buf.size() : avail;
+        keel::mem_copy(buf.data(), data_.data() + off, n);
+        bytesRead_ += keel::as<keel::u64>(n);
+        return n;
+    }
+
+private:
+    const keel::Array<keel::u8> &data_;
+    keel::u64 &bytesRead_;
+};
+
+class StreamingTestFS final : public numkit::VirtualFS {
+public:
+    explicit StreamingTestFS(keel::Array<keel::u8> fileBytes) : bytes_(keel::move(fileBytes)) {}
+
+    keel::String readFile(keel::StringRef) override {
+        ++fullReadCalls;
+        return keel::String(keel::StringRef(reinterpret_cast<const char *>(bytes_.data()), bytes_.size()));
+    }
+    void writeFile(keel::StringRef, keel::StringRef) override {}
+    bool exists(keel::StringRef p) override { return p == "big.wav" || p == "/big.wav"; }
+    keel::String name() const override { return keel::String::from("streamfs"); }
+
+    keel::UniquePtr<keel::ByteReader> openRead(keel::StringRef) override {
+        return keel::make_unique<CountingRangeReader>(bytes_, totalBytesRead);
+    }
+
+    keel::u64 totalBytesRead = 0;
+    keel::u64 fullReadCalls = 0;
+
+private:
+    keel::Array<keel::u8> bytes_;
+};
+
+} // namespace
+
+TEST_F(AudioE2EIoTest, VfsStreamingReadsOnlyRequestedSlice) {
+    // 50,000 stereo 16-bit frames = 200,000 bytes payload + header
+    const keel::usize N = 50000;
+    Value y = Value::matrix(N, 2, ValueType::DOUBLE);
+    keel::f64 *p = y.doubleDataMut();
+    for (keel::usize i = 0; i < N; ++i) {
+        p[0 * N + i] = static_cast<keel::f64>(i % 1000) / 1000.0 - 0.5;
+        p[1 * N + i] = 0.25;
+    }
+    auto wavBytes = numkit::audio::audiowriteToBytes(y, 48000.0, "wav", 16, "BigTitle", "BigArtist");
+    ASSERT_GT(wavBytes.size(), 200000u);
+
+    auto fs = keel::make_unique<StreamingTestFS>(keel::move(wavBytes));
+    StreamingTestFS *fsPtr = fs.get();
+    engine_->registerVirtualFS(keel::move(fs));
+
+    // 1. audioinfo must read only headers + trailing LIST INFO (< 1 KB), never the 200 KB payload.
+    engine_->eval("info = audioinfo('streamfs:big.wav');");
+    EXPECT_EQ(fsPtr->fullReadCalls, 0u);
+    EXPECT_LT(fsPtr->totalBytesRead, 1024u);
+    EXPECT_DOUBLE_EQ(engine_->eval("info.TotalSamples").elemAsDouble(0), static_cast<double>(N));
+    EXPECT_EQ(engine_->eval("info.Title").toString(), "BigTitle");
+
+    // 2. audioread of 100 frames [20001, 20100] = 400 bytes of samples + ~44 bytes header (< 2 KB).
+    fsPtr->totalBytesRead = 0;
+    engine_->eval("[seg, fs_out] = audioread('streamfs:big.wav', [20001, 20100]);");
+    EXPECT_EQ(fsPtr->fullReadCalls, 0u);
+    EXPECT_LT(fsPtr->totalBytesRead, 2048u);
+    EXPECT_DOUBLE_EQ(engine_->eval("fs_out").elemAsDouble(0), 48000.0);
+    Value seg = engine_->eval("seg");
+    ASSERT_EQ(seg.dims().rows(), 100u);
+    ASSERT_EQ(seg.dims().cols(), 2u);
+    for (keel::usize i = 0; i < 100; ++i) {
+        EXPECT_NEAR(seg.doubleData()[0 * 100 + i], p[0 * N + 20000 + i], 1e-4);
+        EXPECT_NEAR(seg.doubleData()[1 * 100 + i], 0.25, 1e-4);
+    }
 }

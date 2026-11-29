@@ -1,14 +1,14 @@
 /// @file audio_io.hpp
 /// @ingroup group_audio
-// toolboxes/audio/include/numkit/audio/io/audio_io.hpp
+// modules/audio/include/numkit/audio/io/audio_io.hpp
 //
-// Unified Audio I/O facade for NK: audioread, audiowrite, audioinfo.
-// Zero-dependency pure C++17 implementation supporting WAV, FLAC, MP3, AIFF, AU, MIDI.
+// Unified Audio & MIDI I/O facade for NumKit backed by keel::ByteReader and keel::audiofile.
 
 #pragma once
 
 #include <keel/array.h>
 #include <keel/core.h>
+#include <keel/io.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
 #include <keel/string.h>
@@ -19,13 +19,12 @@ namespace numkit::audio {
 /// @addtogroup group_audio
 /// @{
 
-
 /// @brief Decoded audio waveform data and basic metadata.
 struct AudioData {
-    Value y;                      ///< Audio data matrix `N x C` (samples along rows, channels along columns).
-    keel::f64 sampleRate = 0.0;      ///< Sampling frequency `Fs` in Hz.
+    Value y;                       ///< Audio data matrix `N x C` (samples along rows, channels along columns).
+    keel::f64 sampleRate = 0.0;    ///< Sampling frequency `Fs` in Hz.
     keel::u16 bitsPerSample = 16;  ///< Quantization bit depth per sample.
-    keel::u16 numChannels = 1;     ///< Number of interleaved audio channels.
+    keel::u16 numChannels = 1;     ///< Number of audio channels.
     keel::u64 totalSamples = 0;    ///< Total number of sample frames per channel.
     keel::String title;            ///< Embedded track title metadata.
     keel::String artist;           ///< Embedded artist metadata.
@@ -34,66 +33,49 @@ struct AudioData {
 
 /// @brief Audio file metadata container (`info = audioinfo(filename)`).
 struct AudioInfo {
-    keel::String format;            ///< Container format (e.g. `"WAV"`, `"FLAC"`, `"MP3"`, `"AIFF"`).
+    keel::String format;            ///< Container format (e.g. `"wav"`, `"flac"`, `"mp3"`, `"aiff"`, `"au"`).
     keel::String compressionMethod; ///< Audio compression codec name.
     keel::u32 numChannels = 0;      ///< Number of audio channels.
-    keel::f64 sampleRate = 0.0;       ///< Sampling rate in Hz.
+    keel::f64 sampleRate = 0.0;     ///< Sampling rate in Hz.
     keel::u64 totalSamples = 0;     ///< Total sample frames in file.
-    keel::f64 duration = 0.0;         ///< Total duration in seconds.
+    keel::f64 duration = 0.0;       ///< Total duration in seconds.
     keel::u16 bitsPerSample = 0;    ///< Bits per sample.
     keel::u32 bitRate = 0;          ///< Bitrate in kbps.
     keel::String title;             ///< Track title.
     keel::String artist;            ///< Track artist.
-    keel::String comment;           ///< Comment or genre.
+    keel::String comment;           ///< Comment or description.
 };
 
-// ── In-Memory Byte-Oriented Public APIs (WASM / VFS Friendly) ────────────────
+/// @brief Standard MIDI File metadata container (`info = midiinfo(filename)`).
+struct MidiInfo {
+    keel::u16 format = 0;               ///< SMF format (0, 1, or 2).
+    keel::u16 numTracks = 0;            ///< Number of tracks.
+    keel::u16 ticksPerQuarterNote = 480;///< Resolution in ticks per quarter note (0 for SMPTE).
+    keel::f64 initialTempoBpm = 120.0;  ///< Initial tempo in BPM.
+    keel::f64 duration = 0.0;           ///< Total duration in seconds.
+    keel::u64 totalNotes = 0;           ///< Total note-on events.
+    keel::String trackName;             ///< First track name metadata.
+};
 
-/// @brief Decodes audio from raw memory buffer, sniffing format automatically (`[y, Fs] = audioread(bytes)`).
-/// @param data Pointer to raw audio file bytes.
-/// @param len Length of buffer in bytes.
-/// @param startSample 1-based start sample index.
-/// @param endSample 1-based end sample index (-1 for end of stream).
-/// @param nativeType True to return integer types, false for normalized `[-1.0, 1.0]` double.
-/// @param mr Memory resource for output allocation.
-/// @return AudioData containing audio matrix and sampling rate.
-AudioData audioreadFromBytes(const keel::u8 *data, keel::usize len,
-                            keel::i64 startSample = 1, keel::i64 endSample = -1,
-                            bool nativeType = false,
-                            keel::Allocator *mr = nullptr);
+// ── Streaming ByteReader Audio APIs (VFS / Native / Memory Unified) ──────────
 
-/// @brief Decodes audio from string memory buffer (`audioread(bytes)`).
-/// @param bytes Byte string containing audio file contents.
-/// @param startSample 1-based start sample index.
-/// @param endSample 1-based end sample index (-1 for end of stream).
-/// @param nativeType True to return integer types, false for normalized `[-1.0, 1.0]` double.
-/// @param mr Memory resource for output allocation.
-/// @return AudioData containing audio matrix and sampling rate.
-AudioData audioreadFromBytes(keel::StringRef bytes,
-                            keel::i64 startSample = 1, keel::i64 endSample = -1,
-                            bool nativeType = false,
-                            keel::Allocator *mr = nullptr);
+/// @brief Decodes audio from a random-access ByteReader directly into a Value matrix (zero-copy).
+/// @param reader Random-access byte source (FileReader, MemoryReader, or VFS stream).
+/// @param startSample 1-based inclusive start frame index.
+/// @param endSample 1-based inclusive end frame index (-1 for end of stream).
+/// @param nativeType True to return native integer/single sample types; false for normalized double.
+/// @param readMetadata False to skip optional metadata chunks (faster for chunked audioread).
+/// @param mr Allocator for the output matrix.
+AudioData audioread(const keel::ByteReader &reader,
+                    keel::i64 startSample = 1, keel::i64 endSample = -1,
+                    bool nativeType = false,
+                    bool readMetadata = true,
+                    keel::Allocator *mr = nullptr);
 
-/// @brief Reads audio metadata from memory buffer without decoding audio samples (`info = audioinfo(bytes)`).
-/// @param data Pointer to raw audio bytes.
-/// @param len Length of buffer in bytes.
-/// @return AudioInfo containing file format, sample rate, channels, and duration.
-AudioInfo audioinfoFromBytes(const keel::u8 *data, keel::usize len);
+/// @brief Reads audio header and metadata from a ByteReader without decoding sample payloads.
+AudioInfo audioinfo(const keel::ByteReader &reader);
 
-/// @brief Reads audio metadata from string memory buffer (`info = audioinfo(bytes)`).
-/// @param bytes Audio file bytes as string.
-/// @return AudioInfo metadata struct.
-AudioInfo audioinfoFromBytes(keel::StringRef bytes);
-
-/// @brief Encodes audio matrix `y` into memory byte buffer (`bytes = audiowrite(y, Fs, ...)`).
-/// @param y Audio sample matrix `N x C`.
-/// @param sampleRate Sampling rate in Hz.
-/// @param format Audio format string (`"wav"`, `"aiff"`, `"au"`).
-/// @param bitsPerSample Bit depth (16, 24, 32).
-/// @param title Optional metadata title.
-/// @param artist Optional metadata artist.
-/// @param comment Optional metadata comment.
-/// @return Array of encoded file bytes.
+/// @brief Encodes audio matrix `y` (`N x C`) into an audio file byte buffer (`"wav"`, `"aiff"`, `"au"`).
 keel::Array<keel::u8> audiowriteToBytes(const Value &y, keel::f64 sampleRate,
                                         keel::StringRef format = "wav",
                                         keel::u16 bitsPerSample = 16,
@@ -101,42 +83,34 @@ keel::Array<keel::u8> audiowriteToBytes(const Value &y, keel::f64 sampleRate,
                                         keel::StringRef artist = "",
                                         keel::StringRef comment = "");
 
-// ── File-System Public APIs (Native / OS wrappers) ──────────────────────────
+// ── File-Path Audio Convenience APIs (backed by keel::FileReader) ────────────
 
-/// @brief Reads audio file from filesystem (`[y, Fs] = audioread(filename)`).
-/// @param path Path to audio file.
-/// @param startSample 1-based start frame index (default: 1).
-/// @param endSample 1-based end frame index (default: -1 for all).
-/// @param nativeType True to return integer types, false for normalized `[-1.0, 1.0]` double.
-/// @param mr Memory resource for output allocation.
-/// @return AudioData containing decoded samples matrix and metadata.
-/// @see audiowrite, audioinfo
 AudioData audioread(keel::StringRef path,
                     keel::i64 startSample = 1, keel::i64 endSample = -1,
                     bool nativeType = false,
+                    bool readMetadata = true,
                     keel::Allocator *mr = nullptr);
 
-/// @brief Returns audio file metadata (`info = audioinfo(filename)`).
-/// @param path Path to audio file.
-/// @return AudioInfo struct containing format, channels, sample rate, and duration.
-/// @see audioread, audiowrite
 AudioInfo audioinfo(keel::StringRef path);
 
-/// @brief Writes audio data matrix `y` to file on disk (`audiowrite(filename, y, Fs)`).
-/// @param path Path to output audio file (e.g. `.wav`, `.aiff`, `.au`).
-/// @param y Audio matrix `N x C`.
-/// @param sampleRate Sampling rate in Hz.
-/// @param bitsPerSample Quantization bit depth (default 16).
-/// @param title Optional track title metadata.
-/// @param artist Optional artist metadata.
-/// @param comment Optional comment metadata.
-/// @see audioread, audioinfo
 void audiowrite(keel::StringRef path, const Value &y, keel::f64 sampleRate,
                 keel::u16 bitsPerSample = 16,
                 keel::StringRef title = "",
                 keel::StringRef artist = "",
                 keel::StringRef comment = "");
 
+// ── Streaming ByteReader MIDI APIs ───────────────────────────────────────────
+
+/// @brief Decodes MIDI note matrix `[Track, Channel, Note, Velocity, StartSec, EndSec]` (`N x 6`).
+Value midiread(const keel::ByteReader &reader, keel::Allocator *mr = nullptr);
+
+/// @brief Reads MIDI metadata from a ByteReader.
+MidiInfo midiinfo(const keel::ByteReader &reader);
+
+/// @brief Encodes note matrix (`N x 6`) into a Standard MIDI File (SMF Format 0) byte buffer.
+keel::Array<keel::u8> midiwriteToBytes(const Value &notesMatrix,
+                                       keel::u16 ticksPerQuarterNote = 480,
+                                       keel::f64 tempoBpm = 120.0);
 
 /// @}
 } // namespace numkit::audio

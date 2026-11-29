@@ -1,12 +1,9 @@
-// toolboxes/audio/tests/aiff_au_midi_test.cpp
+// modules/audio/tests/aiff_au_midi_test.cpp
 #include <keel/core.h>
+#include <keel/io.h>
 #include <keel/math.h>
 #include <gtest/gtest.h>
-#include "../src/io/aiff_codec.hpp"
-#include "../src/io/au_codec.hpp"
-#include "../src/io/midi_codec.hpp"
-#include <cmath>
-#include <vector>
+#include <numkit/audio/io/audio_io.hpp>
 
 using namespace numkit;
 using namespace numkit::audio;
@@ -22,10 +19,10 @@ TEST(AiffCodecTest, Pcm16And24RoundTrip) {
         p[1 * N + i] = 0.4 * keel::sin(2.0 * 3.1415926535 * 600.0 * i / Fs);
     }
 
-    auto bytes = writeAiffToBytes(y, Fs, 16, "Apple Sound", "Cupertino", "Stereo AIFF");
-    EXPECT_TRUE(isAiffBytes(bytes.data(), bytes.size()));
+    auto bytes = audiowriteToBytes(y, Fs, "aiff", 16, "Apple Sound", "Cupertino", "Stereo AIFF");
+    keel::MemoryReader reader(bytes.as_ref());
 
-    AudioInfo info = peekAiff(bytes.data(), bytes.size());
+    AudioInfo info = audioinfo(reader);
     EXPECT_EQ(info.format, "aiff");
     EXPECT_EQ(info.numChannels, 2u);
     EXPECT_NEAR(info.sampleRate, 48000.0, 0.1);
@@ -34,7 +31,7 @@ TEST(AiffCodecTest, Pcm16And24RoundTrip) {
     EXPECT_EQ(info.title, "Apple Sound");
     EXPECT_EQ(info.artist, "Cupertino");
 
-    AudioData decoded = readAiff(bytes.data(), bytes.size());
+    AudioData decoded = audioread(reader);
     EXPECT_EQ(decoded.numChannels, 2u);
     EXPECT_NEAR(decoded.sampleRate, 48000.0, 0.1);
     EXPECT_EQ(decoded.totalSamples, N);
@@ -46,7 +43,7 @@ TEST(AiffCodecTest, Pcm16And24RoundTrip) {
     }
 }
 
-TEST(AuCodecTest, LinearPcmAndMuLawRoundTrip) {
+TEST(AuCodecTest, LinearPcmRoundTrip) {
     const keel::usize N = 300;
     const double Fs = 16000.0;
 
@@ -56,67 +53,56 @@ TEST(AuCodecTest, LinearPcmAndMuLawRoundTrip) {
         p[i] = 0.6 * keel::sin(2.0 * 3.1415926535 * 1000.0 * i / Fs);
     }
 
-    // 16-bit PCM
-    {
-        auto bytes = writeAuToBytes(y, Fs, 16, "Sun Microsystems Audio");
-        EXPECT_TRUE(isAuBytes(bytes.data(), bytes.size()));
+    auto bytes = audiowriteToBytes(y, Fs, "au", 16, "", "", "Sun Microsystems Audio");
+    keel::MemoryReader reader(bytes.as_ref());
 
-        AudioInfo info = peekAu(bytes.data(), bytes.size());
-        EXPECT_EQ(info.format, "au");
-        EXPECT_EQ(info.numChannels, 1u);
-        EXPECT_DOUBLE_EQ(info.sampleRate, 16000.0);
-        EXPECT_EQ(info.bitsPerSample, 16u);
-        EXPECT_EQ(info.totalSamples, N);
+    AudioInfo info = audioinfo(reader);
+    EXPECT_EQ(info.format, "au");
+    EXPECT_EQ(info.numChannels, 1u);
+    EXPECT_DOUBLE_EQ(info.sampleRate, 16000.0);
+    EXPECT_EQ(info.bitsPerSample, 16u);
+    EXPECT_EQ(info.totalSamples, N);
 
-        AudioData decoded = readAu(bytes.data(), bytes.size());
-        EXPECT_EQ(decoded.numChannels, 1u);
-        EXPECT_DOUBLE_EQ(decoded.sampleRate, 16000.0);
+    AudioData decoded = audioread(reader);
+    EXPECT_EQ(decoded.numChannels, 1u);
+    EXPECT_DOUBLE_EQ(decoded.sampleRate, 16000.0);
 
-        const double *dec = decoded.y.doubleData();
-        for (keel::usize i = 0; i < N; ++i) {
-            EXPECT_NEAR(dec[i], p[i], 0.001);
-        }
+    const double *dec = decoded.y.doubleData();
+    for (keel::usize i = 0; i < N; ++i) {
+        EXPECT_NEAR(dec[i], p[i], 0.001);
     }
 }
 
 TEST(MidiCodecTest, NoteMatrixRoundTrip) {
-    // 3 notes: C4 (60), E4 (64), G4 (67)
-    // [Track, Channel, Note, Velocity, StartTime, EndTime]
     Value notes = Value::matrix(3, 6, ValueType::DOUBLE);
     double *p = notes.doubleDataMut();
     const keel::usize N = 3;
 
-    // Track
     p[0 * N + 0] = 1; p[0 * N + 1] = 1; p[0 * N + 2] = 1;
-    // Channel
     p[1 * N + 0] = 1; p[1 * N + 1] = 1; p[1 * N + 2] = 1;
-    // Note
     p[2 * N + 0] = 60; p[2 * N + 1] = 64; p[2 * N + 2] = 67;
-    // Velocity
     p[3 * N + 0] = 80; p[3 * N + 1] = 90; p[3 * N + 2] = 100;
-    // StartTime
     p[4 * N + 0] = 0.0; p[4 * N + 1] = 0.5; p[4 * N + 2] = 1.0;
-    // EndTime
     p[5 * N + 0] = 0.5; p[5 * N + 1] = 1.0; p[5 * N + 2] = 1.5;
 
-    auto midiBytes = writeMidiToBytes(notes, 480, 120.0);
-    EXPECT_TRUE(isMidiBytes(midiBytes.data(), midiBytes.size()));
+    auto midiBytes = midiwriteToBytes(notes, 480, 120.0);
+    keel::MemoryReader reader(midiBytes.as_ref());
 
-    MidiInfo info = peekMidi(midiBytes.data(), midiBytes.size());
+    MidiInfo info = midiinfo(reader);
     EXPECT_EQ(info.numTracks, 1u);
     EXPECT_EQ(info.ticksPerQuarterNote, 480u);
     EXPECT_DOUBLE_EQ(info.initialTempoBpm, 120.0);
     EXPECT_EQ(info.totalNotes, 3u);
 
-    Value readNotes = readMidi(midiBytes.data(), midiBytes.size());
+    Value readNotes = midiread(reader);
     EXPECT_EQ(readNotes.dims().rows(), 3u);
     EXPECT_EQ(readNotes.dims().cols(), 6u);
 
     const double *rn = readNotes.doubleData();
     for (keel::usize i = 0; i < 3; ++i) {
-        EXPECT_EQ(rn[2 * N + i], p[2 * N + i]); // Note number matches exactly
-        EXPECT_EQ(rn[3 * N + i], p[3 * N + i]); // Velocity matches exactly
-        EXPECT_NEAR(rn[4 * N + i], p[4 * N + i], 0.01); // Start time
-        EXPECT_NEAR(rn[5 * N + i], p[5 * N + i], 0.01); // End time
+        EXPECT_EQ(rn[2 * N + i], p[2 * N + i]);
+        EXPECT_EQ(rn[3 * N + i], p[3 * N + i]);
+        EXPECT_NEAR(rn[4 * N + i], p[4 * N + i], 0.01);
+        EXPECT_NEAR(rn[5 * N + i], p[5 * N + i], 0.01);
     }
 }

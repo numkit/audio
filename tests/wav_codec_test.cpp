@@ -1,27 +1,17 @@
-// toolboxes/audio/tests/wav_codec_test.cpp
+// modules/audio/tests/wav_codec_test.cpp
 #include <keel/core.h>
+#include <keel/io.h>
 #include <keel/math.h>
 #include <gtest/gtest.h>
-#include "../src/io/wav_codec.hpp"
-#include <cmath>
-#include <vector>
+#include <numkit/audio/io/audio_io.hpp>
 
 using namespace numkit;
 using namespace numkit::audio;
-
-TEST(WavCodecTest, MagicAndSniffing) {
-    EXPECT_FALSE(isWavBytes(nullptr, 0));
-    EXPECT_FALSE(isWavBytes(reinterpret_cast<const keel::u8 *>("RIFF1234"), 8));
-
-    const keel::u8 dummyWav[] = "RIFF\x24\x00\x00\x00WAVEfmt ";
-    EXPECT_TRUE(isWavBytes(dummyWav, sizeof(dummyWav) - 1));
-}
 
 TEST(WavCodecTest, Pcm16MonoAndStereoRoundTrip) {
     const keel::usize N = 1000;
     const double Fs = 44100.0;
 
-    // Generate 2-channel stereo sine waves: 440 Hz and 880 Hz
     Value y = Value::matrix(N, 2, ValueType::DOUBLE);
     double *p = y.doubleDataMut();
     for (keel::usize i = 0; i < N; ++i) {
@@ -29,11 +19,12 @@ TEST(WavCodecTest, Pcm16MonoAndStereoRoundTrip) {
         p[1 * N + i] = 0.5 * keel::sin(2.0 * 3.1415926535 * 880.0 * i / Fs);
     }
 
-    auto bytes = writeWavToBytes(y, Fs, 16, "Sine Test", "NK", "Unit Test");
+    auto bytes = audiowriteToBytes(y, Fs, "wav", 16, "Sine Test", "NK", "Unit Test");
     EXPECT_GT(bytes.size(), 44u);
 
-    // Peek metadata
-    AudioInfo info = peekWav(bytes.data(), bytes.size());
+    keel::MemoryReader reader(bytes.as_ref());
+
+    AudioInfo info = audioinfo(reader);
     EXPECT_EQ(info.format, "wav");
     EXPECT_EQ(info.numChannels, 2u);
     EXPECT_DOUBLE_EQ(info.sampleRate, 44100.0);
@@ -42,8 +33,7 @@ TEST(WavCodecTest, Pcm16MonoAndStereoRoundTrip) {
     EXPECT_EQ(info.title, "Sine Test");
     EXPECT_EQ(info.artist, "NK");
 
-    // Read full audio
-    AudioData decoded = readWav(bytes.data(), bytes.size());
+    AudioData decoded = audioread(reader);
     EXPECT_EQ(decoded.numChannels, 2u);
     EXPECT_DOUBLE_EQ(decoded.sampleRate, 44100.0);
     EXPECT_EQ(decoded.totalSamples, N);
@@ -66,8 +56,9 @@ TEST(WavCodecTest, Pcm8And24And32BitRoundTrip) {
 
     // 8-bit
     {
-        auto b8 = writeWavToBytes(y, Fs, 8);
-        AudioData d8 = readWav(b8.data(), b8.size());
+        auto b8 = audiowriteToBytes(y, Fs, "wav", 8);
+        keel::MemoryReader r8(b8.as_ref());
+        AudioData d8 = audioread(r8);
         EXPECT_EQ(d8.bitsPerSample, 8u);
         const double *p8 = d8.y.doubleData();
         for (keel::usize i = 0; i < N; ++i) EXPECT_NEAR(p8[i], p[i], 0.02);
@@ -75,8 +66,9 @@ TEST(WavCodecTest, Pcm8And24And32BitRoundTrip) {
 
     // 24-bit
     {
-        auto b24 = writeWavToBytes(y, Fs, 24);
-        AudioData d24 = readWav(b24.data(), b24.size());
+        auto b24 = audiowriteToBytes(y, Fs, "wav", 24);
+        keel::MemoryReader r24(b24.as_ref());
+        AudioData d24 = audioread(r24);
         EXPECT_EQ(d24.bitsPerSample, 24u);
         const double *p24 = d24.y.doubleData();
         for (keel::usize i = 0; i < N; ++i) EXPECT_NEAR(p24[i], p[i], 0.0001);
@@ -88,8 +80,9 @@ TEST(WavCodecTest, Pcm8And24And32BitRoundTrip) {
         float *pf = yf.singleDataMut();
         for (keel::usize i = 0; i < N; ++i) pf[i] = static_cast<float>(p[i]);
 
-        auto bf = writeWavToBytes(yf, Fs, 32);
-        AudioData df = readWav(bf.data(), bf.size(), 1, -1, true); // native single
+        auto bf = audiowriteToBytes(yf, Fs, "wav", 32);
+        keel::MemoryReader rf(bf.as_ref());
+        AudioData df = audioread(rf, 1, -1, /*nativeType=*/true);
         EXPECT_EQ(df.y.type(), ValueType::SINGLE);
         const float *pfDec = df.y.singleData();
         for (keel::usize i = 0; i < N; ++i) EXPECT_NEAR(pfDec[i], pf[i], 1e-6f);
@@ -102,10 +95,11 @@ TEST(WavCodecTest, RangeReading) {
     double *p = y.doubleDataMut();
     for (keel::usize i = 0; i < N; ++i) p[i] = static_cast<double>(i) / 1000.0;
 
-    auto bytes = writeWavToBytes(y, 44100.0, 16);
+    auto bytes = audiowriteToBytes(y, 44100.0, "wav", 16);
+    keel::MemoryReader reader(bytes.as_ref());
 
     // Read range [101, 200] (100 samples)
-    AudioData sub = readWav(bytes.data(), bytes.size(), 101, 200);
+    AudioData sub = audioread(reader, 101, 200);
     EXPECT_EQ(sub.y.dims().rows(), 100u);
     EXPECT_EQ(sub.y.dims().cols(), 1u);
 

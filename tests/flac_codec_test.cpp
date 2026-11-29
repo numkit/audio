@@ -1,7 +1,8 @@
 // toolboxes/audio/tests/flac_codec_test.cpp
 #include <keel/core.h>
+#include <keel/io.h>
 #include <gtest/gtest.h>
-#include "../src/io/flac_codec.hpp"
+#include <numkit/audio/io/audio_io.hpp>
 #include <cmath>
 #include <vector>
 
@@ -141,12 +142,6 @@ std::vector<keel::u8> makeSyntheticFlac(keel::u32 blockSize, keel::u32 sampleRat
 
 } // anonymous
 
-TEST(FlacCodecTest, MagicAndSniffing) {
-    EXPECT_FALSE(isFlacBytes(nullptr, 0));
-    EXPECT_FALSE(isFlacBytes(reinterpret_cast<const keel::u8 *>("fLaX"), 4));
-    EXPECT_TRUE(isFlacBytes(reinterpret_cast<const keel::u8 *>("fLaC1234"), 8));
-}
-
 TEST(FlacCodecTest, SyntheticStreamDecode) {
     const keel::u32 N = 128;
     std::vector<keel::i16> left(N), right(N);
@@ -158,16 +153,16 @@ TEST(FlacCodecTest, SyntheticStreamDecode) {
     auto flacBytes = makeSyntheticFlac(N, 44100, left, right);
     EXPECT_GT(flacBytes.size(), 42u);
 
-    // Peek
-    AudioInfo info = peekFlac(flacBytes.data(), flacBytes.size());
+    keel::MemoryReader reader(flacBytes.data(), flacBytes.size());
+
+    AudioInfo info = audioinfo(reader);
     EXPECT_EQ(info.format, "flac");
     EXPECT_EQ(info.numChannels, 2u);
     EXPECT_DOUBLE_EQ(info.sampleRate, 44100.0);
     EXPECT_EQ(info.bitsPerSample, 16u);
     EXPECT_EQ(info.totalSamples, N);
 
-    // Read full audio
-    AudioData data = readFlac(flacBytes.data(), flacBytes.size());
+    AudioData data = audioread(reader);
     EXPECT_EQ(data.numChannels, 2u);
     EXPECT_DOUBLE_EQ(data.sampleRate, 44100.0);
     EXPECT_EQ(data.totalSamples, N);

@@ -1,7 +1,7 @@
-// bundle/src/register/audio/io/audio_io_reg.cpp
+// modules/audio/src/register/io/audio_io_reg.cpp
 //
 // Registration of audioread, audiowrite, audioinfo, midiread, midiwrite, midiinfo
-// into the NK engine with Virtual Filesystem (VFS) integration.
+// into the NumKit engine with streaming VirtualFS::openRead integration.
 
 #include <keel/core.h>
 #include <keel/format.h>
@@ -9,7 +9,6 @@
 #include <keel/string.h>
 #include <keel/utf8.h>
 #include <numkit/audio/io/audio_io.hpp>
-#include "io/midi_codec.hpp"
 
 #include <numkit/sys/plugin.hpp>
 #include <numkit/value/argcheck.hpp>
@@ -82,17 +81,15 @@ void audioread_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArr
         }
     }
 
-    // Resolve path via VFS
     auto rp = ctx.engine->resolvePath(path.as_ref());
     if (!rp.fs || !rp.fs->exists(rp.path)) {
         throw Error(keel::format("audioread: failed to read '{}' — file not found", path),
                     0, 0, "audioread", "", "numkit:audioread:fileNotFound");
     }
 
-    const auto bytes = rp.fs->readFileBytes(rp.path);
-    AudioData data = audioreadFromBytes(reinterpret_cast<const keel::u8 *>(bytes.data()),
-                                       bytes.size(), startSample, endSample, nativeType,
-                                       ctx.engine->allocator());
+    auto reader = rp.fs->openRead(rp.path);
+    AudioData data = audioread(*reader, startSample, endSample, nativeType,
+                               /*readMetadata=*/false, ctx.engine->allocator());
 
     outs[0] = keel::move(data.y);
     if (nargout >= 2 && outs.size() >= 2) {
@@ -133,7 +130,6 @@ void audiowrite_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::M
     keel::String artist;
     keel::String comment;
 
-    // Parse NV pairs
     for (keel::usize i = 3; i + 1 < args.size(); i += 2) {
         if (!args[i].isChar() && !args[i].isString()) continue;
         keel::String key = args[i].toString();
@@ -187,8 +183,8 @@ void audioinfo_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::Mu
                     0, 0, "audioinfo", "", "numkit:audioinfo:fileNotFound");
     }
 
-    const auto bytes = rp.fs->readFileBytes(rp.path);
-    AudioInfo info = audioinfoFromBytes(reinterpret_cast<const keel::u8 *>(bytes.data()), bytes.size());
+    auto reader = rp.fs->openRead(rp.path);
+    AudioInfo info = audioinfo(*reader);
 
     auto *mr = ctx.engine->allocator();
     Value s = Value::structure(mr);
@@ -218,11 +214,11 @@ void midiread_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArra
                     0, 0, "midiread", "", "numkit:midiread:fileNotFound");
     }
 
-    const auto bytes = rp.fs->readFileBytes(rp.path);
-    outs[0] = readMidi(reinterpret_cast<const keel::u8 *>(bytes.data()), bytes.size(), ctx.engine->allocator());
+    auto reader = rp.fs->openRead(rp.path);
+    outs[0] = midiread(*reader, ctx.engine->allocator());
 
     if (nargout >= 2 && outs.size() >= 2) {
-        MidiInfo mi = peekMidi(reinterpret_cast<const keel::u8 *>(bytes.data()), bytes.size());
+        MidiInfo mi = midiinfo(*reader);
         auto *mr = ctx.engine->allocator();
         Value s = Value::structure(mr);
         s.field("Format")               = Value::scalar(keel::as<keel::f64>(mi.format), mr);
@@ -270,7 +266,7 @@ void midiwrite_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::Mu
         tempo = tempoVal;
     }
 
-    auto bytes = writeMidiToBytes(notes, tpqn, tempo);
+    auto bytes = midiwriteToBytes(notes, tpqn, tempo);
     auto rp = ctx.engine->resolvePath(path.as_ref());
     if (!rp.fs) {
         throw Error(keel::format("midiwrite: no filesystem for '{}'", path),
@@ -290,8 +286,8 @@ void midiinfo_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::Mut
                     0, 0, "midiinfo", "", "numkit:midiinfo:fileNotFound");
     }
 
-    const auto bytes = rp.fs->readFileBytes(rp.path);
-    MidiInfo mi = peekMidi(reinterpret_cast<const keel::u8 *>(bytes.data()), bytes.size());
+    auto reader = rp.fs->openRead(rp.path);
+    MidiInfo mi = midiinfo(*reader);
 
     auto *mr = ctx.engine->allocator();
     Value s = Value::structure(mr);
