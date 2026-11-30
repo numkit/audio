@@ -172,7 +172,7 @@ if(NOT TARGET keel::keel)
     FetchContent_Declare(
         keel
         GIT_REPOSITORY https://github.com/keelcpp/keel.git
-        GIT_TAG        e9ab52877c317817b5f17960e7539c7ae016951b
+        GIT_TAG        9e165f4b9004d8b46dd15a683b9b7d192bcc7843
     )
     FetchContent_MakeAvailable(keel)
 endif()
@@ -187,7 +187,7 @@ if(NOT TARGET keel::audiofile)
     FetchContent_Declare(
         keel_audiofile
         GIT_REPOSITORY https://github.com/keelcpp/audiofile.git
-        GIT_TAG        f8e1758d6450089891f3ee7377730ab31c3c81e0
+        GIT_TAG        2b999c5e5d7e185a59f4c51664a975ea8d9b4458
     )
     FetchContent_MakeAvailable(keel_audiofile)
 endif()
@@ -202,7 +202,7 @@ if(NOT TARGET keel::audio)
     FetchContent_Declare(
         keel_audio
         GIT_REPOSITORY https://github.com/keelcpp/audio.git
-        GIT_TAG        53e7f732b154b6a56be266793215d428f8a6f529
+        GIT_TAG        b817bea4b873a17e63a06d40219626d26750e095
     )
     FetchContent_MakeAvailable(keel_audio)
 endif()

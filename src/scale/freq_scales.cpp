@@ -102,7 +102,7 @@ Value phon2sone(const Value &phon, bool standardIs532_2, keel::Allocator *mr)
 {
     freq_scales_argcheck(phon, "phon2sone");
     return applyBatch(mr, phon, [standardIs532_2, mr](keel::ArrayRef<keel::f64> in, keel::MutArrayRef<keel::f64> out) {
-        (void)keel::audio::phon_to_sone(in, out, standardIs532_2, mr);
+        (void)keel::audio::phon_to_sone(in, standardIs532_2, out, mr);
     });
 }
 
@@ -110,7 +110,7 @@ Value sone2phon(const Value &sone, bool standardIs532_2, keel::Allocator *mr)
 {
     freq_scales_argcheck(sone, "sone2phon");
     return applyBatch(mr, sone, [standardIs532_2, mr](keel::ArrayRef<keel::f64> in, keel::MutArrayRef<keel::f64> out) {
-        (void)keel::audio::sone_to_phon(in, out, standardIs532_2, mr);
+        (void)keel::audio::sone_to_phon(in, standardIs532_2, out, mr);
     });
 }
 

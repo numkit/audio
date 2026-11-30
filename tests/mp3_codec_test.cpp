@@ -17,7 +17,7 @@ TEST(Mp3CodecTest, SyntheticFrameHeaderAndDecode) {
     frame[2] = 0x90; // 128 kbps (idx 9), 44100 Hz (idx 0), no padding
     frame[3] = 0x40; // Joint stereo
 
-    keel::MemoryReader reader(frame.data(), frame.size());
+    keel::MemoryReader reader(keel::ByteRef(frame.data(), frame.size()));
 
     AudioInfo info = audioinfo(reader);
     EXPECT_EQ(info.format, "mp3");

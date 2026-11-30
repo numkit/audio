@@ -153,7 +153,7 @@ TEST(FlacCodecTest, SyntheticStreamDecode) {
     auto flacBytes = makeSyntheticFlac(N, 44100, left, right);
     EXPECT_GT(flacBytes.size(), 42u);
 
-    keel::MemoryReader reader(flacBytes.data(), flacBytes.size());
+    keel::MemoryReader reader(keel::ByteRef(flacBytes.data(), flacBytes.size()));
 
     AudioInfo info = audioinfo(reader);
     EXPECT_EQ(info.format, "flac");

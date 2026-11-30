@@ -22,11 +22,11 @@ namespace {
 keel::audio::CepstralRectification toKeelRect(CepstralRect rect) noexcept
 {
     switch (rect) {
-        case CepstralRect::Log:       return keel::audio::CepstralRectification::kLog;
-        case CepstralRect::CubicRoot: return keel::audio::CepstralRectification::kCubicRoot;
-        case CepstralRect::None:      return keel::audio::CepstralRectification::kNone;
+        case CepstralRect::Log:       return keel::audio::CepstralRectification::Log;
+        case CepstralRect::CubicRoot: return keel::audio::CepstralRectification::CubicRoot;
+        case CepstralRect::None:      return keel::audio::CepstralRectification::None;
     }
-    return keel::audio::CepstralRectification::kLog;
+    return keel::audio::CepstralRectification::Log;
 }
 
 void cepstralCoefficients_argcheck(const Value &S, keel::i32 numCoeffs, CepstralRect rect)
@@ -117,21 +117,21 @@ Value cepstralCoefficients(const Value &S, keel::i32 numCoeffs, CepstralRect rec
         const keel::f32 *sd = S.singleData();
         keel::f32 *od_f = out.singleDataMut();
         for (keel::usize pg = 0; pg < numPages; ++pg) {
-            (void)keel::audio::cepstral_coefficients_f32(
-                keel::ArrayRef<keel::f32>(sd + pg * pageIn, pageIn),
-                L, pageFrames, K,
-                keel::MutArrayRef<keel::f32>(od_f + pg * pageOut, pageOut),
-                kRect, mr);
+            (void)keel::audio::cepstral_coefficients(
+                keel::MatRef<keel::f32>(keel::ArrayRef<keel::f32>(sd + pg * pageIn, pageIn), L, pageFrames),
+                K, kRect,
+                keel::MutMatRef<keel::f32>(keel::MutArrayRef<keel::f32>(od_f + pg * pageOut, pageOut), pageFrames, K),
+                mr);
         }
     } else {
         const keel::f64 *sd = S.doubleData();
         keel::f64 *od_d = out.doubleDataMut();
         for (keel::usize pg = 0; pg < numPages; ++pg) {
             (void)keel::audio::cepstral_coefficients(
-                keel::ArrayRef<keel::f64>(sd + pg * pageIn, pageIn),
-                L, pageFrames, K,
-                keel::MutArrayRef<keel::f64>(od_d + pg * pageOut, pageOut),
-                kRect, mr);
+                keel::MatRef<keel::f64>(keel::ArrayRef<keel::f64>(sd + pg * pageIn, pageIn), L, pageFrames),
+                K, kRect,
+                keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(od_d + pg * pageOut, pageOut), pageFrames, K),
+                mr);
         }
     }
     return out;
@@ -165,12 +165,13 @@ mfcc(const Value &x, keel::f64 fs, keel::i32 numCoeffs, keel::Allocator *mr)
         xRef = xBuf;
     }
 
-    const keel::usize total = numFrames * (NC + 1);
+    const keel::usize cols = NC + 1;
+    const keel::usize total = numFrames * cols;
     (void)keel::audio::mfcc(
         xRef, fs, NC,
-        keel::MutArrayRef<keel::f64>(out.doubleDataMut(), total),
-        keel::MutArrayRef<keel::f64>(delta.doubleDataMut(), total),
-        keel::MutArrayRef<keel::f64>(deltaDelta.doubleDataMut(), total),
+        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(out.doubleDataMut(), total), numFrames, cols),
+        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(delta.doubleDataMut(), total), numFrames, cols),
+        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(deltaDelta.doubleDataMut(), total), numFrames, cols),
         mr);
     return {out, delta, deltaDelta};
 }
@@ -205,12 +206,13 @@ gtcc(const Value &x, keel::f64 fs, keel::i32 numCoeffs, keel::Allocator *mr)
         xRef = xBuf;
     }
 
-    const keel::usize total = numFrames * (NC + 1);
+    const keel::usize cols = NC + 1;
+    const keel::usize total = numFrames * cols;
     (void)keel::audio::gtcc(
         xRef, fs, NC,
-        keel::MutArrayRef<keel::f64>(out.doubleDataMut(), total),
-        keel::MutArrayRef<keel::f64>(delta.doubleDataMut(), total),
-        keel::MutArrayRef<keel::f64>(deltaDelta.doubleDataMut(), total),
+        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(out.doubleDataMut(), total), numFrames, cols),
+        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(delta.doubleDataMut(), total), numFrames, cols),
+        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(deltaDelta.doubleDataMut(), total), numFrames, cols),
         mr);
     return {out, delta, deltaDelta};
 }

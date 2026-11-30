@@ -57,10 +57,13 @@ Value runPitch(const Value &x, keel::f64 fs, keel::f64 minF, keel::f64 maxF,
     }
 
     Value out = Value::matrix(numFrames, 1, ValueType::DOUBLE, mr);
-    const auto st = keel::audio::pitch(
-        xRef, fs, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), numFrames),
-        minF, maxF, method, mr);
-    if (st != keel::audio::AudioStatus::kOk)
+    keel::audio::PitchOptions opts;
+    opts.min_freq = minF;
+    opts.max_freq = maxF;
+    opts.method = method;
+    const auto err = keel::audio::pitch(
+        xRef, fs, opts, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), numFrames), mr);
+    if (!err.is_ok())
         return Value::matrix(0, 0, ValueType::DOUBLE, mr);
     return out;
 }
@@ -69,27 +72,27 @@ Value runPitch(const Value &x, keel::f64 fs, keel::f64 minF, keel::f64 maxF,
 
 Value pitchCEP(const Value &x, keel::f64 fs, keel::f64 minF, keel::f64 maxF, keel::Allocator *mr)
 {
-    return runPitch(x, fs, minF, maxF, keel::audio::PitchMethod::kCep, mr);
+    return runPitch(x, fs, minF, maxF, keel::audio::PitchMethod::Cep, mr);
 }
 
 Value pitchPEF(const Value &x, keel::f64 fs, keel::f64 minF, keel::f64 maxF, keel::Allocator *mr)
 {
-    return runPitch(x, fs, minF, maxF, keel::audio::PitchMethod::kPef, mr);
+    return runPitch(x, fs, minF, maxF, keel::audio::PitchMethod::Pef, mr);
 }
 
 Value pitchLHS(const Value &x, keel::f64 fs, keel::f64 minF, keel::f64 maxF, keel::Allocator *mr)
 {
-    return runPitch(x, fs, minF, maxF, keel::audio::PitchMethod::kLhs, mr);
+    return runPitch(x, fs, minF, maxF, keel::audio::PitchMethod::Lhs, mr);
 }
 
 Value pitchSRH(const Value &x, keel::f64 fs, keel::f64 minF, keel::f64 maxF, keel::Allocator *mr)
 {
-    return runPitch(x, fs, minF, maxF, keel::audio::PitchMethod::kSrh, mr);
+    return runPitch(x, fs, minF, maxF, keel::audio::PitchMethod::Srh, mr);
 }
 
 Value pitch(const Value &x, keel::f64 fs, keel::f64 minF, keel::f64 maxF, keel::Allocator *mr)
 {
-    return runPitch(x, fs, minF, maxF, keel::audio::PitchMethod::kNcf, mr);
+    return runPitch(x, fs, minF, maxF, keel::audio::PitchMethod::Ncf, mr);
 }
 
 Value harmonicRatio(const Value &x, keel::f64 fs, keel::Allocator *mr)

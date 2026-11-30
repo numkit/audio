@@ -86,7 +86,10 @@ melSpectrogram(const Value &x, keel::f64 fs, keel::i32 numBands,
 
     // Filterbank via keel::audio::mel_filterbank
     keel::Array<keel::f64> fb(M * H, scratch.allocator());
-    (void)keel::audio::mel_filterbank(fs, M, fftLen, fb, {F.doubleDataMut(), M});
+    (void)keel::audio::mel_filterbank(
+        fs, M, fftLen,
+        keel::MutMatRef<keel::f64>(fb, M, H),
+        keel::MutArrayRef<keel::f64>(F.doubleDataMut(), M));
 
     // Time vector.
     keel::f64 *td = T.doubleDataMut();
@@ -174,7 +177,7 @@ Value audioDeltaFull(const Value &x, keel::i32 windowLength,
         keel::MutArrayRef<keel::f64> zfCol =
             finalCondition ? keel::MutArrayRef<keel::f64>(zfAll.data() + c * stateLen, stateLen)
                            : keel::MutArrayRef<keel::f64>{};
-        (void)keel::audio::audio_delta(colIn, L, colOut, ziCol, zfCol, mr);
+        (void)keel::audio::audio_delta(colIn, L, ziCol, colOut, zfCol, mr);
 
         if (of) {
             for (keel::usize n = 0; n < R; ++n) of[n + c * R] = keel::as<keel::f32>(colOut[n]);

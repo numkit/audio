@@ -11,8 +11,8 @@ using namespace numkit::audio;
 
 TEST(AudioRobustnessTest, EmptyAndTinyBuffersThrowCleanly) {
     const keel::u8 tiny[] = "RIF";
-    keel::MemoryReader emptyReader(nullptr, 0);
-    keel::MemoryReader tinyReader(tiny, 3);
+    keel::MemoryReader emptyReader;
+    keel::MemoryReader tinyReader(keel::ByteRef(tiny, 3));
 
     EXPECT_THROW(audioread(emptyReader), Error);
     EXPECT_THROW(audioread(tinyReader), Error);
@@ -31,7 +31,7 @@ TEST(AudioRobustnessTest, TruncatedWavDataThrows) {
     EXPECT_GT(bytes.size(), 44u);
 
     std::vector<keel::u8> truncated(bytes.begin(), bytes.end() - 50);
-    keel::MemoryReader reader(truncated.data(), truncated.size());
+    keel::MemoryReader reader(keel::ByteRef(truncated.data(), truncated.size()));
     EXPECT_THROW(audioread(reader), Error);
 }
 

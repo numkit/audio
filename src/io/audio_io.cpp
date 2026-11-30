@@ -69,7 +69,7 @@ keel::audiofile::AudioDecodeOptions makeDecodeOpts(keel::i64 startSample, keel::
     }
     opts.native_sample_type = nativeType;
     opts.read_metadata = readMetadata;
-    opts.layout = keel::audiofile::AudioChannelLayout::Planar;
+    opts.layout = keel::audiofile::ChannelLayout::Planar;
     return opts;
 }
 
@@ -106,15 +106,15 @@ PreparedAudioInput prepareEncodeInput(const Value &y, keel::f64 sampleRate, bool
     if (preserveSingle && y.type() == ValueType::SINGLE) {
         out.view = keel::audiofile::AudioView::from_f32(
             keel::ArrayRef<keel::f32>(y.singleData(), numFrames * numChannels),
-            numFrames, keel::as<keel::u16>(numChannels), sampleRate,
-            keel::audiofile::AudioChannelLayout::Planar);
+            numFrames, keel::as<keel::u32>(numChannels), sampleRate,
+            keel::audiofile::ChannelLayout::Planar);
         return out;
     }
     if (y.type() == ValueType::DOUBLE) {
         out.view = keel::audiofile::AudioView::from_f64(
             keel::ArrayRef<keel::f64>(y.doubleData(), numFrames * numChannels),
-            numFrames, keel::as<keel::u16>(numChannels), sampleRate,
-            keel::audiofile::AudioChannelLayout::Planar);
+            numFrames, keel::as<keel::u32>(numChannels), sampleRate,
+            keel::audiofile::ChannelLayout::Planar);
         return out;
     }
 
@@ -124,8 +124,8 @@ PreparedAudioInput prepareEncodeInput(const Value &y, keel::f64 sampleRate, bool
     }
     out.view = keel::audiofile::AudioView::from_f64(
         keel::ArrayRef<keel::f64>(out.promoted.data(), out.promoted.size()),
-        numFrames, keel::as<keel::u16>(numChannels), sampleRate,
-        keel::audiofile::AudioChannelLayout::Planar);
+        numFrames, keel::as<keel::u32>(numChannels), sampleRate,
+        keel::audiofile::ChannelLayout::Planar);
     return out;
 }
 
@@ -150,40 +150,45 @@ AudioData audioread(const keel::ByteReader &reader,
 
     Value yOut;
     bool promoteI8ToI16 = false;
-    keel::Array<keel::u8> i8Scratch;
+    bool promoteI24ToI32 = false;
+    keel::Array<keel::u8> scratchBytes;
 
-    auto allocOut = [&](keel::u64 frames, keel::u16 channels,
-                        keel::audiofile::AudioSampleType sampleType) -> keel::Result<keel::MutArrayRef<keel::u8>> {
+    auto allocOut = [&](keel::u64 frames, keel::u32 channels,
+                        keel::audiofile::SampleFormat sampleType) -> keel::Result<keel::MutByteRef> {
         const keel::usize nf = keel::as<keel::usize>(frames);
         const keel::usize nc = keel::as<keel::usize>(channels);
         switch (sampleType) {
-            case keel::audiofile::AudioSampleType::F64:
+            case keel::audiofile::SampleFormat::F64:
                 yOut = Value::matrix(nf, nc, ValueType::DOUBLE, mr);
-                return keel::MutArrayRef<keel::u8>(
+                return keel::MutByteRef(
                     reinterpret_cast<keel::u8 *>(yOut.doubleDataMut()),
                     nf * nc * sizeof(keel::f64));
-            case keel::audiofile::AudioSampleType::F32:
+            case keel::audiofile::SampleFormat::F32:
                 yOut = Value::matrix(nf, nc, ValueType::SINGLE, mr);
-                return keel::MutArrayRef<keel::u8>(
+                return keel::MutByteRef(
                     reinterpret_cast<keel::u8 *>(yOut.singleDataMut()),
                     nf * nc * sizeof(keel::f32));
-            case keel::audiofile::AudioSampleType::U8:
+            case keel::audiofile::SampleFormat::U8:
                 yOut = Value::matrix(nf, nc, ValueType::UINT8, mr);
-                return keel::MutArrayRef<keel::u8>(yOut.uint8DataMut(), nf * nc);
-            case keel::audiofile::AudioSampleType::I16:
+                return keel::MutByteRef(yOut.uint8DataMut(), nf * nc);
+            case keel::audiofile::SampleFormat::I16:
                 yOut = Value::matrix(nf, nc, ValueType::INT16, mr);
-                return keel::MutArrayRef<keel::u8>(
+                return keel::MutByteRef(
                     reinterpret_cast<keel::u8 *>(yOut.int16DataMut()),
                     nf * nc * sizeof(keel::i16));
-            case keel::audiofile::AudioSampleType::I32:
+            case keel::audiofile::SampleFormat::I32:
                 yOut = Value::matrix(nf, nc, ValueType::INT32, mr);
-                return keel::MutArrayRef<keel::u8>(
+                return keel::MutByteRef(
                     reinterpret_cast<keel::u8 *>(yOut.int32DataMut()),
                     nf * nc * sizeof(keel::i32));
-            case keel::audiofile::AudioSampleType::I8:
+            case keel::audiofile::SampleFormat::I24:
+                promoteI24ToI32 = true;
+                scratchBytes.resize(nf * nc * 3u);
+                return scratchBytes.as_mut_ref();
+            case keel::audiofile::SampleFormat::I8:
                 promoteI8ToI16 = true;
-                i8Scratch.resize(nf * nc);
-                return i8Scratch.as_mut_ref();
+                scratchBytes.resize(nf * nc);
+                return scratchBytes.as_mut_ref();
         }
         return keel::ErrorCode::InvalidArgument;
     };
@@ -205,8 +210,17 @@ AudioData audioread(const keel::ByteReader &reader,
         yOut = Value::matrix(frames, channels, ValueType::INT16, mr);
         keel::i16 *dst = yOut.int16DataMut();
         for (keel::usize i = 0; i < frames * channels; ++i) {
-            const auto s8 = keel::as<keel::i8>(i8Scratch[i]);
+            const auto s8 = keel::as<keel::i8>(scratchBytes[i]);
             dst[i] = keel::as<keel::i16>(keel::as<keel::i32>(s8) << 8);
+        }
+    } else if (promoteI24ToI32) {
+        yOut = Value::matrix(frames, channels, ValueType::INT32, mr);
+        keel::i32 *dst = yOut.int32DataMut();
+        for (keel::usize i = 0; i < frames * channels; ++i) {
+            const keel::u32 b0 = scratchBytes[i * 3u + 0u];
+            const keel::u32 b1 = scratchBytes[i * 3u + 1u];
+            const keel::u32 b2 = scratchBytes[i * 3u + 2u];
+            dst[i] = keel::as<keel::i32>((b0 << 8u) | (b1 << 16u) | (b2 << 24u));
         }
     }
 
@@ -214,7 +228,7 @@ AudioData audioread(const keel::ByteReader &reader,
     out.y = keel::move(yOut);
     out.sampleRate = di.sample_rate;
     out.bitsPerSample = di.bits_per_sample;
-    out.numChannels = di.channels;
+    out.numChannels = keel::as<keel::u16>(di.channels);
     out.totalSamples = di.total_source_frames;
     out.title = keel::String::from(di.metadata.title.as_ref());
     out.artist = keel::String::from(di.metadata.artist.as_ref());
