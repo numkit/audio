@@ -1,12 +1,12 @@
 // toolboxes/audio/src/scale/freq_scales.cpp
 //
-// Audio frequency-scale and loudness conversions, delegated to keel::audio.
+// Audio frequency-scale and loudness conversions, delegated to stem::audio.
 
 #include <keel/core.h>
 #include <keel/memory.h>
 #include <keel/arena.h>
 #include <keel/array.h>
-#include <keel/audio.h>
+#include <stem/audio.h>
 #include <numkit/audio/scale/freq_scales.hpp>
 
 #include <numkit/value/argcheck.hpp>
@@ -54,7 +54,7 @@ Value hz2mel(const Value &hz, keel::Allocator *mr)
 {
     freq_scales_argcheck(hz, "hz2mel");
     return applyBatch(mr, hz, [](keel::ArrayRef<keel::f64> in, keel::MutArrayRef<keel::f64> out) {
-        (void)keel::audio::hz_to_mel(in, out);
+        (void)stem::audio::hz_to_mel(in, out);
     });
 }
 
@@ -62,7 +62,7 @@ Value mel2hz(const Value &mel, keel::Allocator *mr)
 {
     freq_scales_argcheck(mel, "mel2hz");
     return applyBatch(mr, mel, [](keel::ArrayRef<keel::f64> in, keel::MutArrayRef<keel::f64> out) {
-        (void)keel::audio::mel_to_hz(in, out);
+        (void)stem::audio::mel_to_hz(in, out);
     });
 }
 
@@ -70,7 +70,7 @@ Value hz2bark(const Value &hz, keel::Allocator *mr)
 {
     freq_scales_argcheck(hz, "hz2bark");
     return applyBatch(mr, hz, [](keel::ArrayRef<keel::f64> in, keel::MutArrayRef<keel::f64> out) {
-        (void)keel::audio::hz_to_bark(in, out);
+        (void)stem::audio::hz_to_bark(in, out);
     });
 }
 
@@ -78,7 +78,7 @@ Value bark2hz(const Value &bark, keel::Allocator *mr)
 {
     freq_scales_argcheck(bark, "bark2hz");
     return applyBatch(mr, bark, [](keel::ArrayRef<keel::f64> in, keel::MutArrayRef<keel::f64> out) {
-        (void)keel::audio::bark_to_hz(in, out);
+        (void)stem::audio::bark_to_hz(in, out);
     });
 }
 
@@ -86,7 +86,7 @@ Value hz2erb(const Value &hz, keel::Allocator *mr)
 {
     freq_scales_argcheck(hz, "hz2erb");
     return applyBatch(mr, hz, [](keel::ArrayRef<keel::f64> in, keel::MutArrayRef<keel::f64> out) {
-        (void)keel::audio::hz_to_erb(in, out);
+        (void)stem::audio::hz_to_erb(in, out);
     });
 }
 
@@ -94,7 +94,7 @@ Value erb2hz(const Value &erb, keel::Allocator *mr)
 {
     freq_scales_argcheck(erb, "erb2hz");
     return applyBatch(mr, erb, [](keel::ArrayRef<keel::f64> in, keel::MutArrayRef<keel::f64> out) {
-        (void)keel::audio::erb_to_hz(in, out);
+        (void)stem::audio::erb_to_hz(in, out);
     });
 }
 
@@ -102,7 +102,7 @@ Value phon2sone(const Value &phon, bool standardIs532_2, keel::Allocator *mr)
 {
     freq_scales_argcheck(phon, "phon2sone");
     return applyBatch(mr, phon, [standardIs532_2, mr](keel::ArrayRef<keel::f64> in, keel::MutArrayRef<keel::f64> out) {
-        (void)keel::audio::phon_to_sone(in, standardIs532_2, out, mr);
+        (void)stem::audio::phon_to_sone(in, standardIs532_2, out, mr);
     });
 }
 
@@ -110,7 +110,7 @@ Value sone2phon(const Value &sone, bool standardIs532_2, keel::Allocator *mr)
 {
     freq_scales_argcheck(sone, "sone2phon");
     return applyBatch(mr, sone, [standardIs532_2, mr](keel::ArrayRef<keel::f64> in, keel::MutArrayRef<keel::f64> out) {
-        (void)keel::audio::sone_to_phon(in, standardIs532_2, out, mr);
+        (void)stem::audio::sone_to_phon(in, standardIs532_2, out, mr);
     });
 }
 

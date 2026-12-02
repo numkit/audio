@@ -137,13 +137,11 @@ if(NOT TARGET numkit_signal_core)
     endif()
 endif()
 
-# Dependency: keelcpp/audiofile & keelcpp/audio (strictly PRIVATE to numkit_audio_core)
+# Dependency: keelcpp/audiofile & stemcpp/audio (strictly PRIVATE to numkit_audio_core)
 foreach(_keel_pair
     "KEEL:keel"
-    "KEEL_INTERP:interp"
     "KEEL_FFT:fft"
     "KEEL_AUDIOFILE:audiofile"
-    "KEEL_AUDIO:audio"
 )
     string(REPLACE ":" ";" _keel_parts "${_keel_pair}")
     list(GET _keel_parts 0 _keel_var)
@@ -161,9 +159,29 @@ foreach(_keel_pair
     endif()
 endforeach()
 
+foreach(_stem_pair
+    "STEM_INTERP:interp"
+    "STEM_AUDIO:audio"
+)
+    string(REPLACE ":" ";" _stem_parts "${_stem_pair}")
+    list(GET _stem_parts 0 _stem_var)
+    list(GET _stem_parts 1 _stem_dir)
+    if(NOT DEFINED FETCHCONTENT_SOURCE_DIR_${_stem_var})
+        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../stemcpp/${_stem_dir}/CMakeLists.txt")
+            set(FETCHCONTENT_SOURCE_DIR_${_stem_var}
+                "${CMAKE_CURRENT_SOURCE_DIR}/../../../stemcpp/${_stem_dir}"
+                CACHE PATH "")
+        elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../stemcpp/${_stem_dir}/CMakeLists.txt")
+            set(FETCHCONTENT_SOURCE_DIR_${_stem_var}
+                "${CMAKE_CURRENT_SOURCE_DIR}/../../stemcpp/${_stem_dir}"
+                CACHE PATH "")
+        endif()
+    endif()
+endforeach()
+
 set(KEEL_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(KEEL_AUDIOFILE_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-set(KEEL_AUDIO_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(STEM_AUDIO_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 
 if(NOT TARGET keel::keel)
     find_package(keel QUIET CONFIG)
@@ -172,7 +190,7 @@ if(NOT TARGET keel::keel)
     FetchContent_Declare(
         keel
         GIT_REPOSITORY https://github.com/keelcpp/keel.git
-        GIT_TAG        1ab4765c8c79f29ee2e705061829ead5deb243df
+        GIT_TAG        4d7151744f7963edfaf5bb50a701efac344f769e
     )
     FetchContent_MakeAvailable(keel)
 endif()
@@ -192,19 +210,19 @@ if(NOT TARGET keel::audiofile)
     FetchContent_MakeAvailable(keel_audiofile)
 endif()
 
-if(NOT TARGET keel::audio)
-    find_package(keel_audio QUIET CONFIG)
-    if(TARGET keel::keel_audio AND NOT TARGET keel::audio)
-        add_library(keel::audio ALIAS keel::keel_audio)
+if(NOT TARGET stem::audio)
+    find_package(stem_audio QUIET CONFIG)
+    if(TARGET stem::stem_audio AND NOT TARGET stem::audio)
+        add_library(stem::audio ALIAS stem::stem_audio)
     endif()
 endif()
-if(NOT TARGET keel::audio)
+if(NOT TARGET stem::audio)
     FetchContent_Declare(
-        keel_audio
-        GIT_REPOSITORY https://github.com/keelcpp/audio.git
-        GIT_TAG        b817bea4b873a17e63a06d40219626d26750e095
+        stem_audio
+        GIT_REPOSITORY https://github.com/stemcpp/audio.git
+        GIT_TAG        e2cf875b050ebe35b1c6f47ef7b4f5545c3a9384
     )
-    FetchContent_MakeAvailable(keel_audio)
+    FetchContent_MakeAvailable(stem_audio)
 endif()
 
 file(GLOB_RECURSE AUDIO_COMPUTE_SOURCES
@@ -240,7 +258,7 @@ target_include_directories(numkit_audio_core
 
 target_link_libraries(numkit_audio_core
     PUBLIC numkit_value numkit_sys numkit_ops numkit_signal_core
-    PRIVATE keel::audiofile keel::audio
+    PRIVATE keel::audiofile stem::audio
 )
 
 if(NUMKIT_WITH_SIMD)

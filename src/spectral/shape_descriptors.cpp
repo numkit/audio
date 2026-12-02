@@ -25,7 +25,7 @@
 #include <keel/array.h>
 #include <keel/format.h>
 #include <keel/math.h>
-#include <keel/audio.h>
+#include <stem/audio.h>
 #include <numkit/audio/spectral/shape_descriptors.hpp>
 
 // Compute-only TU: Value substrate + Error, no engine. The spectral*
@@ -429,7 +429,7 @@ Value spectralCentroid(const Value &x, const Value &f,
     auto d = prepareInput(mr, x, f, false, "spectralCentroid", stft);
     const keel::f64 *Fd = d.F.doubleData();
     return perFrameChannel(mr, d.X, d, [Fd](const keel::f64 *col, keel::usize M) {
-        const auto r = keel::audio::spectral_centroid({col, M}, {Fd, M});
+        const auto r = stem::audio::spectral_centroid({col, M}, {Fd, M});
         return r.is_ok() ? *r : keel::Limits<keel::f64>::quiet_nan();
     });
 }
@@ -445,7 +445,7 @@ Value spectralSpread(const Value &x, const Value &f,
     auto d = prepareInput(mr, x, f, false, "spectralSpread", stft);
     const keel::f64 *Fd = d.F.doubleData();
     return perFrameChannel(mr, d.X, d, [Fd](const keel::f64 *col, keel::usize M) {
-        const auto r = keel::audio::spectral_spread({col, M}, {Fd, M});
+        const auto r = stem::audio::spectral_spread({col, M}, {Fd, M});
         return r.is_ok() ? *r : keel::Limits<keel::f64>::quiet_nan();
     });
 }
@@ -462,7 +462,7 @@ Value spectralRolloffPoint(const Value &x, const Value &f, keel::f64 percentile,
     auto d = prepareInput(mr, x, f, false, "spectralRolloffPoint", stft);
     const keel::f64 *Fd = d.F.doubleData();
     return perFrameChannel(mr, d.X, d, [Fd, percentile](const keel::f64 *col, keel::usize M) {
-        const auto r = keel::audio::spectral_rolloff_point({col, M}, {Fd, M}, percentile);
+        const auto r = stem::audio::spectral_rolloff_point({col, M}, {Fd, M}, percentile);
         return r.is_ok() ? *r : keel::Limits<keel::f64>::quiet_nan();
     });
 }
@@ -478,7 +478,7 @@ Value spectralDecrease(const Value &x, const Value &f,
 {
     auto d = prepareInput(mr, x, f, false, "spectralDecrease", stft);
     return perFrameChannel(mr, d.X, d, [](const keel::f64 *col, keel::usize M) {
-        const auto r = keel::audio::spectral_decrease({col, M});
+        const auto r = stem::audio::spectral_decrease({col, M});
         return r.is_ok() ? *r : keel::Limits<keel::f64>::quiet_nan();
     });
 }
@@ -494,7 +494,7 @@ Value spectralSlope(const Value &x, const Value &f,
     auto d = prepareInput(mr, x, f, false, "spectralSlope", stft);
     const keel::f64 *Fd = d.F.doubleData();
     return perFrameChannel(mr, d.X, d, [Fd](const keel::f64 *col, keel::usize M) {
-        const auto r = keel::audio::spectral_slope({col, M}, {Fd, M});
+        const auto r = stem::audio::spectral_slope({col, M}, {Fd, M});
         return r.is_ok() ? *r : keel::Limits<keel::f64>::quiet_nan();
     });
 }
@@ -510,7 +510,7 @@ Value spectralCrest(const Value &x, const Value &f,
 {
     auto d = prepareInput(mr, x, f, false, "spectralCrest", stft);
     return perFrameChannel(mr, d.X, d, [](const keel::f64 *col, keel::usize M) {
-        const auto r = keel::audio::spectral_crest({col, M});
+        const auto r = stem::audio::spectral_crest({col, M});
         return r.is_ok() ? *r : keel::Limits<keel::f64>::quiet_nan();
     });
 }
@@ -524,7 +524,7 @@ Value spectralEntropy(const Value &x, const Value &f,
 {
     auto d = prepareInput(mr, x, f, false, "spectralEntropy", stft);
     return perFrameChannel(mr, d.X, d, [](const keel::f64 *col, keel::usize M) {
-        const auto r = keel::audio::spectral_entropy({col, M});
+        const auto r = stem::audio::spectral_entropy({col, M});
         return r.is_ok() ? *r : keel::Limits<keel::f64>::quiet_nan();
     });
 }
@@ -538,7 +538,7 @@ Value spectralFlatness(const Value &x, const Value &f,
 {
     auto d = prepareInput(mr, x, f, false, "spectralFlatness", stft);
     return perFrameChannel(mr, d.X, d, [](const keel::f64 *col, keel::usize M) {
-        const auto r = keel::audio::spectral_flatness({col, M});
+        const auto r = stem::audio::spectral_flatness({col, M});
         return r.is_ok() ? *r : keel::Limits<keel::f64>::quiet_nan();
     });
 }
@@ -553,7 +553,7 @@ Value spectralKurtosis(const Value &x, const Value &f,
     auto d = prepareInput(mr, x, f, false, "spectralKurtosis", stft);
     const keel::f64 *Fd = d.F.doubleData();
     return perFrameChannel(mr, d.X, d, [Fd](const keel::f64 *col, keel::usize M) {
-        const auto r = keel::audio::spectral_kurtosis({col, M}, {Fd, M});
+        const auto r = stem::audio::spectral_kurtosis({col, M}, {Fd, M});
         return r.is_ok() ? *r : keel::Limits<keel::f64>::quiet_nan();
     });
 }
@@ -568,7 +568,7 @@ Value spectralSkewness(const Value &x, const Value &f,
     auto d = prepareInput(mr, x, f, false, "spectralSkewness", stft);
     const keel::f64 *Fd = d.F.doubleData();
     return perFrameChannel(mr, d.X, d, [Fd](const keel::f64 *col, keel::usize M) {
-        const auto r = keel::audio::spectral_skewness({col, M}, {Fd, M});
+        const auto r = stem::audio::spectral_skewness({col, M}, {Fd, M});
         return r.is_ok() ? *r : keel::Limits<keel::f64>::quiet_nan();
     });
 }

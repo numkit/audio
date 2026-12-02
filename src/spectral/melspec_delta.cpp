@@ -1,6 +1,6 @@
 // toolboxes/audio/src/spectral/melspec_delta.cpp
 //
-// Audio Cycle C — melSpectrogram + audioDelta, delegated to keel::audio.
+// Audio Cycle C — melSpectrogram + audioDelta, delegated to stem::audio.
 
 #include <keel/core.h>
 #include <keel/tuple.h>
@@ -8,7 +8,7 @@
 #include <keel/memory.h>
 #include <keel/arena.h>
 #include <keel/array.h>
-#include <keel/audio.h>
+#include <stem/audio.h>
 #include <keel/format.h>
 #include <numkit/audio/spectral/melspec_delta.hpp>
 
@@ -75,7 +75,7 @@ melSpectrogram(const Value &x, keel::f64 fs, keel::i32 numBands,
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     keel::Array<keel::f64> win(winLen, scratch.allocator());
-    keel::audio::hamming_periodic(win);
+    stem::audio::hamming_periodic(win);
 
     // WindowNormalization (power form): win /= sqrt(0.5 * sum(win)^2)
     keel::f64 sumW = 0.0;
@@ -84,9 +84,9 @@ melSpectrogram(const Value &x, keel::f64 fs, keel::i32 numBands,
     if (scale > 0.0)
         for (keel::usize i = 0; i < winLen; ++i) win[i] /= scale;
 
-    // Filterbank via keel::audio::mel_filterbank
+    // Filterbank via stem::audio::mel_filterbank
     keel::Array<keel::f64> fb(M * H, scratch.allocator());
-    (void)keel::audio::mel_filterbank(
+    (void)stem::audio::mel_filterbank(
         fs, M, fftLen,
         keel::MutMatRef<keel::f64>(fb, M, H),
         keel::MutArrayRef<keel::f64>(F.doubleDataMut(), M));
@@ -177,7 +177,7 @@ Value audioDeltaFull(const Value &x, keel::i32 windowLength,
         keel::MutArrayRef<keel::f64> zfCol =
             finalCondition ? keel::MutArrayRef<keel::f64>(zfAll.data() + c * stateLen, stateLen)
                            : keel::MutArrayRef<keel::f64>{};
-        (void)keel::audio::audio_delta(colIn, L, ziCol, colOut, zfCol, mr);
+        (void)stem::audio::audio_delta(colIn, L, ziCol, colOut, zfCol, mr);
 
         if (of) {
             for (keel::usize n = 0; n < R; ++n) of[n + c * R] = keel::as<keel::f32>(colOut[n]);

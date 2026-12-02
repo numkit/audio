@@ -1,11 +1,11 @@
 // toolboxes/audio/src/spectral/cepstral.cpp
-// Cepstral coefficients (cepstralCoefficients / mfcc / gtcc), delegated to keel::audio.
+// Cepstral coefficients (cepstralCoefficients / mfcc / gtcc), delegated to stem::audio.
 
 #include <keel/arena.h>
 #include <keel/tuple.h>
 #include <keel/math.h>
 #include <keel/array.h>
-#include <keel/audio.h>
+#include <stem/audio.h>
 #include <keel/core.h>
 #include <keel/format.h>
 #include <keel/memory.h>
@@ -19,14 +19,14 @@ namespace numkit::audio {
 
 namespace {
 
-keel::audio::CepstralRectification toKeelRect(CepstralRect rect) noexcept
+stem::audio::CepstralRectification toKeelRect(CepstralRect rect) noexcept
 {
     switch (rect) {
-        case CepstralRect::Log:       return keel::audio::CepstralRectification::Log;
-        case CepstralRect::CubicRoot: return keel::audio::CepstralRectification::CubicRoot;
-        case CepstralRect::None:      return keel::audio::CepstralRectification::None;
+        case CepstralRect::Log:       return stem::audio::CepstralRectification::Log;
+        case CepstralRect::CubicRoot: return stem::audio::CepstralRectification::CubicRoot;
+        case CepstralRect::None:      return stem::audio::CepstralRectification::None;
     }
-    return keel::audio::CepstralRectification::Log;
+    return stem::audio::CepstralRectification::Log;
 }
 
 void cepstralCoefficients_argcheck(const Value &S, keel::i32 numCoeffs, CepstralRect rect)
@@ -117,7 +117,7 @@ Value cepstralCoefficients(const Value &S, keel::i32 numCoeffs, CepstralRect rec
         const keel::f32 *sd = S.singleData();
         keel::f32 *od_f = out.singleDataMut();
         for (keel::usize pg = 0; pg < numPages; ++pg) {
-            (void)keel::audio::cepstral_coefficients(
+            (void)stem::audio::cepstral_coefficients(
                 keel::MatRef<keel::f32>(keel::ArrayRef<keel::f32>(sd + pg * pageIn, pageIn), L, pageFrames),
                 K, kRect,
                 keel::MutMatRef<keel::f32>(keel::MutArrayRef<keel::f32>(od_f + pg * pageOut, pageOut), pageFrames, K),
@@ -127,7 +127,7 @@ Value cepstralCoefficients(const Value &S, keel::i32 numCoeffs, CepstralRect rec
         const keel::f64 *sd = S.doubleData();
         keel::f64 *od_d = out.doubleDataMut();
         for (keel::usize pg = 0; pg < numPages; ++pg) {
-            (void)keel::audio::cepstral_coefficients(
+            (void)stem::audio::cepstral_coefficients(
                 keel::MatRef<keel::f64>(keel::ArrayRef<keel::f64>(sd + pg * pageIn, pageIn), L, pageFrames),
                 K, kRect,
                 keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(od_d + pg * pageOut, pageOut), pageFrames, K),
@@ -142,7 +142,7 @@ mfcc(const Value &x, keel::f64 fs, keel::i32 numCoeffs, keel::Allocator *mr)
 {
     mfcc_argcheck(x, fs, numCoeffs);
     const keel::usize N = x.numel();
-    const keel::usize numFrames = keel::audio::audio_frame_count(N, fs, 0.03, 0.02);
+    const keel::usize numFrames = stem::audio::audio_frame_count(N, fs, 0.03, 0.02);
     const keel::usize NC = keel::as<keel::usize>(numCoeffs);
 
     Value out = Value::matrix(numFrames, numFrames == 0 ? 0 : (NC + 1),
@@ -167,7 +167,7 @@ mfcc(const Value &x, keel::f64 fs, keel::i32 numCoeffs, keel::Allocator *mr)
 
     const keel::usize cols = NC + 1;
     const keel::usize total = numFrames * cols;
-    (void)keel::audio::mfcc(
+    (void)stem::audio::mfcc(
         xRef, fs, NC,
         keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(out.doubleDataMut(), total), numFrames, cols),
         keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(delta.doubleDataMut(), total), numFrames, cols),
@@ -181,9 +181,9 @@ gtcc(const Value &x, keel::f64 fs, keel::i32 numCoeffs, keel::Allocator *mr)
 {
     gtcc_argcheck(x, fs, numCoeffs);
     const keel::usize N = x.numel();
-    const keel::usize numFrames = keel::audio::audio_frame_count(N, fs, 0.03, 0.02);
+    const keel::usize numFrames = stem::audio::audio_frame_count(N, fs, 0.03, 0.02);
     const keel::usize NC = keel::as<keel::usize>(numCoeffs);
-    const keel::f64 diffErb = keel::ceil(keel::audio::hz_to_erb(fs * 0.5) - keel::audio::hz_to_erb(50.0));
+    const keel::f64 diffErb = keel::ceil(stem::audio::hz_to_erb(fs * 0.5) - stem::audio::hz_to_erb(50.0));
     const keel::usize numBands = (diffErb > 0.0) ? keel::as<keel::usize>(diffErb) : 0;
 
     Value out = Value::matrix(numFrames, numFrames == 0 ? 0 : (NC + 1),
@@ -208,7 +208,7 @@ gtcc(const Value &x, keel::f64 fs, keel::i32 numCoeffs, keel::Allocator *mr)
 
     const keel::usize cols = NC + 1;
     const keel::usize total = numFrames * cols;
-    (void)keel::audio::gtcc(
+    (void)stem::audio::gtcc(
         xRef, fs, NC,
         keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(out.doubleDataMut(), total), numFrames, cols),
         keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(delta.doubleDataMut(), total), numFrames, cols),
