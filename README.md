@@ -9,6 +9,14 @@ High-performance audio feature extraction, spectral shape descriptors, frequency
 
 ---
 
+## SAST Tools
+
+[![PVS-Studio](https://img.shields.io/badge/PVS--Studio-SAST%20Verified-01a8e5?style=for-the-badge)](https://pvs-studio.com/pvs-studio/?utm_source=website&utm_medium=github&utm_campaign=open_source)
+
+[PVS-Studio](https://pvs-studio.com/pvs-studio/?utm_source=website&utm_medium=github&utm_campaign=open_source) - static code analyzer for Enterprise (C, C++, C#, Go, and Java) and Web (JS and TS) development.
+
+---
+
 ## Features
 
 - **Frequency & Loudness Scales**: `hz2mel`, `mel2hz`, `hz2bark`, `bark2hz`, `hz2erb`, `erb2hz`, `phon2sone`, `sone2phon` (ISO 532-1 & ISO 532-2).
