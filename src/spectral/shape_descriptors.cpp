@@ -139,8 +139,10 @@ static Stft computeStft(keel::Allocator *mr, const Value &x,
                         0, 0, fn, "",
                         keel::format("numkit:{}:expectedColumn", fn));
         const keel::usize wn = W.numel();
+        keel::ArenaTemp wScratch = keel::get_scratch(mr);
+        const auto wv = W.viewDouble(wScratch);
         for (keel::usize i = 0; i < wn; ++i)
-            if (!keel::is_finite(W.elemAsDouble(i)))
+            if (!keel::is_finite(wv[i]))
                 throw Error(keel::format("{}: input Window must be finite.", fn),
                             0, 0, fn, "",
                             keel::format("numkit:{}:expectedFinite", fn));
@@ -150,8 +152,7 @@ static Stft computeStft(keel::Allocator *mr, const Value &x,
                         0, 0, fn, "",
                         keel::format("numkit:{}:notLessEqual", fn));
         winLen = wn;
-        win.resize(wn);
-        for (keel::usize i = 0; i < wn; ++i) win[i] = W.elemAsDouble(i);
+        win.assign(wv);
     }
 
     // ── overlap ──
@@ -286,6 +287,7 @@ static Stft computeStft(keel::Allocator *mr, const Value &x,
     const bool halveNyq = (binHigh == nfft / 2 + 1) && (nfft % 2 == 0);
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const auto xv = x.viewDouble(scratch);
     keel::Array<keel::f64> frame(winLen, scratch.allocator());
     keel::Array<keel::f64> half(nfft / 2 + 1, scratch.allocator());
     keel::f64 *Xd = s.X.doubleDataMut();
@@ -293,7 +295,7 @@ static Stft computeStft(keel::Allocator *mr, const Value &x,
         for (keel::usize f = 0; f < numFrames; ++f) {
             const keel::usize start = f * hop;
             for (keel::usize i = 0; i < winLen; ++i)
-                frame[i] = x.elemAsDouble(c * xLen + start + i) * win[i];
+                frame[i] = xv[c * xLen + start + i] * win[i];
             detail::fftPowerHalfN(mr, frame.data(), winLen, nfft,
                                   half.data());
             keel::f64 *col = Xd + (c * numFrames + f) * M;
@@ -349,8 +351,10 @@ InputData prepareInput(keel::Allocator *mr,
             throw Error(keel::format("{}: Expected the length of the signals in \"x\" to be larger than 1.", fn),
                         0, 0, fn, "",
                         keel::format("numkit:{}:insufficientSignalLength", fn));
-        for (keel::usize i = 0; i < x.numel(); ++i)
-            if (!keel::is_finite(x.elemAsDouble(i)))
+        keel::ArenaTemp xScratch = keel::get_scratch(mr);
+        const auto xv = x.viewDouble(xScratch);
+        for (keel::usize i = 0; i < xv.size(); ++i)
+            if (!keel::is_finite(xv[i]))
                 throw Error(keel::format("{}: input 1 (x) must be finite.", fn),
                             0, 0, fn, "",
                             keel::format("numkit:{}:expectedFinite", fn));
@@ -401,12 +405,11 @@ Value perFrameChannel(keel::Allocator *mr, const Value &X,
     keel::f64 *od = d.wantSingle ? nullptr : out.doubleDataMut();
     keel::f32 *of = d.wantSingle ? out.singleDataMut() : nullptr;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    keel::Array<keel::f64> col(M, scratch.allocator());
+    const auto xv = X.viewDouble(scratch);
     for (keel::usize c = 0; c < C; ++c) {
         for (keel::usize m = 0; m < F; ++m) {
             const keel::usize base = (c * F + m) * M;
-            for (keel::usize i = 0; i < M; ++i) col[i] = X.elemAsDouble(base + i);
-            const keel::f64 v = cb(col.data(), M);
+            const keel::f64 v = cb(xv.data() + base, M);
             if (of) of[m + c * F] = keel::as<keel::f32>(v);
             else od[m + c * F] = v;
         }

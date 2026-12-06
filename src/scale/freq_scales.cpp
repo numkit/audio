@@ -21,24 +21,11 @@ template <typename BatchFn>
 Value applyBatch(keel::Allocator *mr, const Value &x, BatchFn fn)
 {
     const keel::usize N = x.numel();
-    Value out;
-    if (x.dims().is3D())
-        out = Value::matrix3d(x.dims().rows(), x.dims().cols(),
-                              x.dims().pages(), ValueType::DOUBLE, mr);
-    else
-        out = Value::matrix(x.dims().rows(), x.dims().cols(),
-                            ValueType::DOUBLE, mr);
+    Value out = Value::forDims(x.dims(), ValueType::DOUBLE, mr);
     if (N == 0) return out;
 
-    keel::MutArrayRef<keel::f64> outRef(out.doubleDataMut(), N);
-    if (x.type() == ValueType::DOUBLE) {
-        fn(keel::ArrayRef<keel::f64>(x.doubleData(), N), outRef);
-    } else {
-        keel::ArenaTemp scratch = keel::get_scratch(mr);
-        keel::Array<keel::f64> in(N, scratch.allocator());
-        for (keel::usize i = 0; i < N; ++i) in[i] = x.elemAsDouble(i);
-        fn(keel::ArrayRef<keel::f64>(in.data(), N), outRef);
-    }
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    fn(x.viewDouble(scratch), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), N));
     return out;
 }
 

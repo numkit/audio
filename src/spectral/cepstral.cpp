@@ -155,15 +155,7 @@ mfcc(const Value &x, keel::f64 fs, keel::i32 numCoeffs, keel::Allocator *mr)
     Value deltaDelta = Value::matrix(numFrames, NC + 1, ValueType::DOUBLE, mr);
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    keel::Array<keel::f64> xBuf(scratch.allocator());
-    keel::ArrayRef<keel::f64> xRef;
-    if (x.type() == ValueType::DOUBLE) {
-        xRef = keel::ArrayRef<keel::f64>(x.doubleData(), N);
-    } else {
-        xBuf.resize(N);
-        for (keel::usize i = 0; i < N; ++i) xBuf[i] = x.elemAsDouble(i);
-        xRef = xBuf;
-    }
+    const keel::ArrayRef<keel::f64> xRef = x.viewDouble(scratch);
 
     const keel::usize cols = NC + 1;
     const keel::usize total = numFrames * cols;
@@ -196,15 +188,7 @@ gtcc(const Value &x, keel::f64 fs, keel::i32 numCoeffs, keel::Allocator *mr)
     Value deltaDelta = Value::matrix(numFrames, NC + 1, ValueType::DOUBLE, mr);
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    keel::Array<keel::f64> xBuf(scratch.allocator());
-    keel::ArrayRef<keel::f64> xRef;
-    if (x.type() == ValueType::DOUBLE) {
-        xRef = keel::ArrayRef<keel::f64>(x.doubleData(), N);
-    } else {
-        xBuf.resize(N);
-        for (keel::usize i = 0; i < N; ++i) xBuf[i] = x.elemAsDouble(i);
-        xRef = xBuf;
-    }
+    const keel::ArrayRef<keel::f64> xRef = x.viewDouble(scratch);
 
     const keel::usize cols = NC + 1;
     const keel::usize total = numFrames * cols;

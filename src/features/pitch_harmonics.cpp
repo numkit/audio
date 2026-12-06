@@ -46,15 +46,7 @@ Value runPitch(const Value &x, keel::f64 fs, keel::f64 minF, keel::f64 maxF,
         return Value::matrix(0, 0, ValueType::DOUBLE, mr);
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    keel::Array<keel::f64> xBuf(scratch.allocator());
-    keel::ArrayRef<keel::f64> xRef;
-    if (x.type() == ValueType::DOUBLE) {
-        xRef = keel::ArrayRef<keel::f64>(x.doubleData(), N);
-    } else {
-        xBuf.resize(N);
-        for (keel::usize i = 0; i < N; ++i) xBuf[i] = x.elemAsDouble(i);
-        xRef = xBuf;
-    }
+    const keel::ArrayRef<keel::f64> xRef = x.viewDouble(scratch);
 
     Value out = Value::matrix(numFrames, 1, ValueType::DOUBLE, mr);
     stem::audio::PitchOptions opts;
@@ -104,15 +96,7 @@ Value harmonicRatio(const Value &x, keel::f64 fs, keel::Allocator *mr)
         return Value::matrix(0, 0, ValueType::DOUBLE, mr);
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    keel::Array<keel::f64> xBuf(scratch.allocator());
-    keel::ArrayRef<keel::f64> xRef;
-    if (x.type() == ValueType::DOUBLE) {
-        xRef = keel::ArrayRef<keel::f64>(x.doubleData(), N);
-    } else {
-        xBuf.resize(N);
-        for (keel::usize i = 0; i < N; ++i) xBuf[i] = x.elemAsDouble(i);
-        xRef = xBuf;
-    }
+    const keel::ArrayRef<keel::f64> xRef = x.viewDouble(scratch);
 
     Value out = Value::matrix(numFrames, 1, ValueType::DOUBLE, mr);
     (void)stem::audio::harmonic_ratio(
