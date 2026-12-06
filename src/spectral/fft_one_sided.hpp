@@ -23,7 +23,7 @@
 #include <keel/complex.h>
 #include <keel/math.h>
 #include <numkit/value/value.hpp>
-#include <numkit/signal/transforms/fft.hpp>
+#include <numkit/dsp/fft.hpp>
 
 
 namespace numkit::audio::detail {
