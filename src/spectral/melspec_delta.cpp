@@ -1,23 +1,20 @@
 // toolboxes/audio/src/spectral/melspec_delta.cpp
 //
-// Audio Cycle C — melSpectrogram + audioDelta, delegated to stem::audio.
+// melSpectrogram + audioDelta thin Value wrappers over stem::audio.
 
-#include <keel/core.h>
-#include <keel/tuple.h>
-#include <keel/math.h>
-#include <keel/memory.h>
 #include <keel/arena.h>
 #include <keel/array.h>
-#include <stem/audio.h>
+#include <keel/core.h>
 #include <keel/format.h>
+#include <keel/math.h>
+#include <keel/memory.h>
+#include <keel/tuple.h>
+#include <stem/audio.h>
 #include <numkit/audio/spectral/melspec_delta.hpp>
 
 #include <numkit/value/argcheck.hpp>
-#include <numkit/value/value.hpp>
 #include <numkit/value/error.hpp>
-
-#include "fft_one_sided.hpp"
-
+#include <numkit/value/value.hpp>
 
 namespace numkit::audio {
 
@@ -51,7 +48,7 @@ void audioDelta_argcheck(const Value &x, keel::i32 windowLength)
                     0, 0, "audioDelta", "", "numkit:audioDelta:invalidType");
 }
 
-} // anon
+} // namespace
 
 keel::Tuple<Value, Value, Value>
 melSpectrogram(const Value &x, keel::f64 fs, keel::i32 numBands,
@@ -61,10 +58,8 @@ melSpectrogram(const Value &x, keel::f64 fs, keel::i32 numBands,
     const keel::usize N = x.numel();
     const keel::usize winLen  = keel::as<keel::usize>(keel::round(fs * 0.03));
     const keel::usize overlap = keel::as<keel::usize>(keel::round(fs * 0.02));
-    const keel::usize hop = winLen - overlap;
-    const keel::usize fftLen = winLen;
-    const keel::usize H = fftLen / 2 + 1;
-    const keel::usize numFrames = (N >= winLen) ? ((N - winLen) / hop + 1) : 0;
+    const keel::usize hop = (winLen > overlap) ? (winLen - overlap) : 1u;
+    const keel::usize numFrames = (N >= winLen && winLen > 0u) ? ((N - winLen) / hop + 1u) : 0u;
     const keel::usize M = keel::as<keel::usize>(numBands);
 
     Value S = Value::matrix(M, numFrames, ValueType::DOUBLE, mr);
@@ -74,43 +69,13 @@ melSpectrogram(const Value &x, keel::f64 fs, keel::i32 numBands,
     if (numFrames == 0 || winLen == 0 || M == 0) return {S, F, T};
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    keel::Array<keel::f64> win(winLen, scratch.allocator());
-    stem::audio::hamming_periodic(win);
-
-    // WindowNormalization (power form): win /= sqrt(0.5 * sum(win)^2)
-    keel::f64 sumW = 0.0;
-    for (keel::usize i = 0; i < winLen; ++i) sumW += win[i];
-    const keel::f64 scale = keel::sqrt(0.5 * sumW * sumW);
-    if (scale > 0.0)
-        for (keel::usize i = 0; i < winLen; ++i) win[i] /= scale;
-
-    // Filterbank via stem::audio::mel_filterbank
-    keel::Array<keel::f64> fb(M * H, scratch.allocator());
-    (void)stem::audio::mel_filterbank(
-        fs, M, fftLen,
-        keel::MutMatRef<keel::f64>(fb, M, H),
-        keel::MutArrayRef<keel::f64>(F.doubleDataMut(), M));
-
-    // Time vector.
-    keel::f64 *td = T.doubleDataMut();
-    for (keel::usize f = 0; f < numFrames; ++f)
-        td[f] = (keel::as<keel::f64>(f * hop) + keel::as<keel::f64>(winLen) / 2.0) / fs;
-
-    // Per-frame: window, FFT, power, mel-filterbank.
-    keel::Array<keel::f64> frame(winLen, scratch.allocator());
-    keel::Array<keel::f64> pow_half(H, scratch.allocator());
-    keel::f64 *Sd = S.doubleDataMut();
-    for (keel::usize f = 0; f < numFrames; ++f) {
-        const keel::usize start = f * hop;
-        for (keel::usize i = 0; i < winLen; ++i)
-            frame[i] = x.elemAsDouble(start + i) * win[i];
-        detail::fftPowerHalf(mr, frame.data(), winLen, pow_half.data());
-        for (keel::usize b = 0; b < M; ++b) {
-            keel::f64 s = 0.0;
-            for (keel::usize k = 0; k < H; ++k) s += fb[b + k * M] * pow_half[k];
-            Sd[b + f * M] = s;
-        }
-    }
+    (void)stem::audio::mel_spectrogram(
+        x.viewDouble(scratch), fs, M,
+        keel::MutMatRef<keel::f64>(
+            keel::MutArrayRef<keel::f64>(S.doubleDataMut(), M * numFrames), M, numFrames),
+        keel::MutArrayRef<keel::f64>(F.doubleDataMut(), M),
+        keel::MutArrayRef<keel::f64>(T.doubleDataMut(), numFrames),
+        scratch.allocator());
     return {S, F, T};
 }
 
@@ -122,24 +87,12 @@ Value audioDeltaFull(const Value &x, keel::i32 windowLength,
 
     const keel::usize L = keel::as<keel::usize>(windowLength);
     const keel::usize stateLen = L - 1;
-    const bool wantSingle = x.type() == ValueType::SINGLE;
+    const ValueType outType = (x.type() == ValueType::SINGLE) ? ValueType::SINGLE : ValueType::DOUBLE;
     const Dims &d = x.dims();
     const keel::usize R = d.dim(0);
     keel::usize C = 1;
     for (keel::i32 k = 1; k < d.ndim(); ++k) C *= d.dim(k);
-    Value out;
-    if (d.ndim() <= 2)
-        out = Value::matrix(R, C, wantSingle ? ValueType::SINGLE
-                                             : ValueType::DOUBLE, mr);
-    else {
-        keel::Array<keel::usize> od(d.ndim());
-        od[0] = R;
-        for (keel::i32 k = 1; k < d.ndim(); ++k) od[k] = d.dim(k);
-        out = Value::matrixND(od.data(), keel::as<keel::i32>(od.size()),
-                              wantSingle ? ValueType::SINGLE
-                                         : ValueType::DOUBLE, mr);
-    }
-    if (R == 0 || C == 0) return out;
+    if (R == 0 || C == 0) return Value::forDims(d, outType, mr);
 
     const bool haveZi = initialCondition && !initialCondition->isEmpty();
     const bool singleState = haveZi && initialCondition->numel() == stateLen;
@@ -158,46 +111,36 @@ Value audioDeltaFull(const Value &x, keel::i32 windowLength,
     }
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    keel::Array<keel::f64> colIn(R, scratch.allocator());
-    keel::Array<keel::f64> colOut(R, scratch.allocator());
-    keel::Array<keel::f64> ziCol(haveZi ? stateLen : 0, scratch.allocator());
-    keel::Array<keel::f64> zfAll(finalCondition ? (stateLen * C) : 0, scratch.allocator());
+    const auto xRef = x.viewDouble(scratch);
+    const auto ziRef = haveZi ? initialCondition->viewDouble(scratch)
+                              : keel::ArrayRef<keel::f64>{};
+    keel::Array<keel::f64> zfBuf(finalCondition ? (stateLen * C) : 0u, 0.0, scratch.allocator());
+    const auto zfMat = finalCondition
+        ? keel::MutMatRef<keel::f64>(zfBuf.as_mut_ref(), stateLen, C)
+        : keel::MutMatRef<keel::f64>{};
 
-    keel::f64 *od = wantSingle ? nullptr : out.doubleDataMut();
-    keel::f32 *of = wantSingle ? out.singleDataMut() : nullptr;
-
-    for (keel::usize c = 0; c < C; ++c) {
-        for (keel::usize n = 0; n < R; ++n) colIn[n] = x.elemAsDouble(n + c * R);
-        if (haveZi) {
-            for (keel::usize i = 0; i < stateLen; ++i) {
-                ziCol[i] = singleState ? initialCondition->elemAsDouble(i)
-                                       : initialCondition->elemAsDouble(c * stateLen + i);
-            }
+    if (outType == ValueType::DOUBLE) {
+        Value out = Value::forDims(d, ValueType::DOUBLE, mr);
+        (void)stem::audio::audio_delta_batch(
+            keel::MatRef<keel::f64>(xRef, R, C), L, ziRef,
+            keel::MutMatRef<keel::f64>(
+                keel::MutArrayRef<keel::f64>(out.doubleDataMut(), R * C), R, C),
+            zfMat, scratch.allocator());
+        if (finalCondition) {
+            *finalCondition = Value::fromBuffer(Dims{stateLen, C}, zfBuf.as_ref(), ValueType::DOUBLE, mr);
         }
-        keel::MutArrayRef<keel::f64> zfCol =
-            finalCondition ? keel::MutArrayRef<keel::f64>(zfAll.data() + c * stateLen, stateLen)
-                           : keel::MutArrayRef<keel::f64>{};
-        (void)stem::audio::audio_delta(colIn, L, ziCol, colOut, zfCol, mr);
-
-        if (of) {
-            for (keel::usize n = 0; n < R; ++n) of[n + c * R] = keel::as<keel::f32>(colOut[n]);
-        } else {
-            for (keel::usize n = 0; n < R; ++n) od[n + c * R] = colOut[n];
-        }
+        return out;
     }
 
+    keel::Array<keel::f64> yBuf(R * C, 0.0, scratch.allocator());
+    (void)stem::audio::audio_delta_batch(
+        keel::MatRef<keel::f64>(xRef, R, C), L, ziRef,
+        keel::MutMatRef<keel::f64>(yBuf.as_mut_ref(), R, C),
+        zfMat, scratch.allocator());
     if (finalCondition) {
-        *finalCondition = Value::matrix(stateLen, C,
-                                        wantSingle ? ValueType::SINGLE
-                                                   : ValueType::DOUBLE, mr);
-        keel::f64 *fd = wantSingle ? nullptr : finalCondition->doubleDataMut();
-        keel::f32 *ff = wantSingle ? finalCondition->singleDataMut() : nullptr;
-        for (keel::usize i = 0; i < stateLen * C; ++i) {
-            if (ff) ff[i] = keel::as<keel::f32>(zfAll[i]);
-            else    fd[i] = zfAll[i];
-        }
+        *finalCondition = Value::fromBuffer(Dims{stateLen, C}, zfBuf.as_ref(), ValueType::SINGLE, mr);
     }
-    return out;
+    return Value::fromBuffer(d, yBuf.as_ref(), ValueType::SINGLE, mr);
 }
 
 Value audioDelta(const Value &x, keel::i32 windowLength, keel::Allocator *mr)

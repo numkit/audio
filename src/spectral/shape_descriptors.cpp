@@ -34,8 +34,6 @@
 #include <numkit/value/value.hpp>
 #include <numkit/value/error.hpp>
 
-#include "fft_one_sided.hpp"
-
 
 
 namespace numkit::audio {
@@ -253,60 +251,25 @@ static Stft computeStft(keel::Allocator *mr, const Value &x,
                         keel::format("numkit:{}:notLessEqual", fn));
     }
 
-    const keel::usize hop = winLen - overlap;
-    const keel::usize numFrames =
-        (xLen >= winLen) ? ((xLen - winLen) / hop + 1) : 0;
-
-    // Selected bins (1-based in the reference; 0-based here after −1).
-    const keel::usize binLow  = keel::as<keel::usize>(
-        keel::ceil(rLo * keel::as<keel::f64>(nfft) / fs + 1.0));
-    const keel::usize binHigh = keel::as<keel::usize>(
-        keel::floor(rHi * keel::as<keel::f64>(nfft) / fs + 1.0));
-    const keel::usize M = (binHigh >= binLow) ? (binHigh - binLow + 1) : 0;
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const auto xv = x.viewDouble(scratch);
+    auto stft_res = stem::audio::descriptor_stft(
+        keel::MatRef<keel::f64>(xv, xLen, numChan), fs, win.as_ref(),
+        overlap, nfft, rLo, rHi, magnitude, scratch.allocator());
 
     Stft s;
     s.numChan = numChan;
-    s.numFrames = numFrames;
-    s.X = Value::matrix(M, numFrames * numChan, ValueType::DOUBLE, mr);
-    s.F = Value::matrix(M, 1, ValueType::DOUBLE, mr);
-    if (numFrames == 0 || M == 0) return s;
-
-    keel::f64 *fd = s.F.doubleDataMut();
-    for (keel::usize k = 0; k < M; ++k)
-        fd[k] = (fs / keel::as<keel::f64>(nfft))
-                * keel::as<keel::f64>(binLow - 1 + k);
-    if ((nfft % 2) != 0 && binHigh == nfft / 2 + 1 && M > 0)
-        fd[M - 1] = fs * keel::as<keel::f64>(nfft - 1)
-                    / (2.0 * keel::as<keel::f64>(nfft));
-
-    keel::f64 winSum = 0.0;
-    for (keel::f64 w : win) winSum += w;
-    const keel::f64 invPow = 1.0 / (0.5 * winSum * winSum);
-    const keel::f64 magScl = 2.0 / winSum;
-    const bool halveDc = (binLow == 1);
-    const bool halveNyq = (binHigh == nfft / 2 + 1) && (nfft % 2 == 0);
-
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
-    keel::Array<keel::f64> frame(winLen, scratch.allocator());
-    keel::Array<keel::f64> half(nfft / 2 + 1, scratch.allocator());
-    keel::f64 *Xd = s.X.doubleDataMut();
-    for (keel::usize c = 0; c < numChan; ++c) {
-        for (keel::usize f = 0; f < numFrames; ++f) {
-            const keel::usize start = f * hop;
-            for (keel::usize i = 0; i < winLen; ++i)
-                frame[i] = xv[c * xLen + start + i] * win[i];
-            detail::fftPowerHalfN(mr, frame.data(), winLen, nfft,
-                                  half.data());
-            keel::f64 *col = Xd + (c * numFrames + f) * M;
-            for (keel::usize k = 0; k < M; ++k) {
-                const keel::f64 p = half[binLow - 1 + k];
-                col[k] = magnitude ? magScl * keel::sqrt(p) : p * invPow;
-            }
-            if (halveDc) col[0] *= 0.5;
-            if (halveNyq && M > 0) col[M - 1] *= 0.5;
-        }
+    if (!stft_res.is_ok()) {
+        s.numFrames = 0;
+        s.X = Value::matrix(0, 0, ValueType::DOUBLE, mr);
+        s.F = Value::matrix(0, 1, ValueType::DOUBLE, mr);
+        return s;
     }
+    s.numFrames = stft_res->num_frames;
+    s.X = Value::fromBuffer(Dims{stft_res->num_bins, stft_res->num_frames * numChan},
+                            stft_res->x.as_ref(), ValueType::DOUBLE, mr);
+    s.F = Value::fromBuffer(Dims{stft_res->num_bins, 1},
+                            stft_res->f.as_ref(), ValueType::DOUBLE, mr);
     return s;
 }
 
@@ -656,18 +619,14 @@ Value spectralFluxFull(const Value &x, const Value &f, keel::f64 p,
     // Result class follows the INPUT's class (the time form's STFT
     // buffer is double internally; the reference still returns single).
     const bool wantSingle = x.type() == ValueType::SINGLE;
-    Value out = Value::matrix(F, C,
-                              wantSingle ? ValueType::SINGLE
-                                         : ValueType::DOUBLE, mr);
-    if (M == 0) return out;
+    const ValueType outType = wantSingle ? ValueType::SINGLE : ValueType::DOUBLE;
+    if (M == 0) return Value::matrix(F, C, outType, mr);
     if (F == 0)
         throw Error("spectralFlux: X must contain at least one frame "
                     "(got a 0-frame spectrum).",
                     0, 0, "spectralFlux", "",
                     "numkit:spectralFlux:emptyFrames");
 
-    // Optional previous-spectrum state (frequency-domain form): one
-    // M×1 column per channel.
     const bool haveIc = initialCondition && !initialCondition->isEmpty();
     if (haveIc && !timeForm
         && (initialCondition->numel() != M * C
@@ -677,66 +636,29 @@ Value spectralFluxFull(const Value &x, const Value &f, keel::f64 p,
                     0, 0, "spectralFlux", "",
                     "numkit:spectralFlux:BadInitialConditions");
 
-    const bool cx = d.X.type() == ValueType::COMPLEX;
-    keel::f64 *od = wantSingle ? nullptr : out.doubleDataMut();
-    keel::f32 *of = wantSingle ? out.singleDataMut() : nullptr;
-    const keel::f64 invP = 1.0 / p;
-    auto fluxPair = [&](keel::usize curBase, keel::usize prvBase) -> keel::f64 {
-        keel::f64 s = 0.0;
-        for (keel::usize i = 0; i < M; ++i) {
-            const keel::f64 diff = cx
-                ? keel::abs(d.X.complexElem(curBase + i)
-                           - d.X.complexElem(prvBase + i))
-                : keel::abs(d.X.elemAsDouble(curBase + i)
-                           - d.X.elemAsDouble(prvBase + i));
-            s += keel::pow(diff, p);
-        }
-        return keel::pow(s, invP);
-    };
-    auto readSpec = [&](keel::usize base) {
-        return cx ? keel::abs(d.X.complexElem(base))
-                  : d.X.elemAsDouble(base);
-    };
-    for (keel::usize c = 0; c < C; ++c) {
-        const keel::usize first = (c * F + 0) * M;
-        keel::f64 r0 = 0.0;
-        if (!timeForm && haveIc) {
-            keel::f64 s = 0.0;
-            for (keel::usize i = 0; i < M; ++i) {
-                const keel::f64 cur = readSpec(first + i);
-                const keel::f64 prv = initialCondition->elemAsDouble(c * M + i);
-                s += keel::pow(keel::abs(cur - prv), p);
-            }
-            r0 = keel::pow(s, invP);
-        }
-        if (of) of[c * F] = keel::as<keel::f32>(r0);
-        else od[c * F] = r0;
-        for (keel::usize fr = 1; fr < F; ++fr) {
-            const keel::f64 r = fluxPair((c * F + fr) * M, (c * F + fr - 1) * M);
-            if (of) of[c * F + fr] = keel::as<keel::f32>(r);
-            else od[c * F + fr] = r;
-        }
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const auto icRef = (!timeForm && haveIc) ? initialCondition->viewDouble(scratch)
+                                             : keel::ArrayRef<keel::f64>{};
+    keel::Array<keel::f64> fluxBuf(F * C, 0.0, scratch.allocator());
+    keel::Array<keel::f64> fcBuf(finalCondition ? (M * C) : 0u, 0.0, scratch.allocator());
+    const auto fcMat = finalCondition
+        ? keel::MutMatRef<keel::f64>(fcBuf.as_mut_ref(), M, C)
+        : keel::MutMatRef<keel::f64>{};
+
+    if (d.X.type() == ValueType::COMPLEX) {
+        (void)stem::audio::spectral_flux_batch(
+            keel::ArrayRef<keel::c64>(d.X.complexData(), M * F * C), M, F, C, p, icRef,
+            keel::MutMatRef<keel::f64>(fluxBuf.as_mut_ref(), F, C), fcMat);
+    } else {
+        (void)stem::audio::spectral_flux_batch(
+            d.X.viewDouble(scratch), M, F, C, p, icRef,
+            keel::MutMatRef<keel::f64>(fluxBuf.as_mut_ref(), F, C), fcMat);
     }
 
     if (finalCondition) {
-        // The reference's second output (frequency-domain form only):
-        // the final spectrum state, one M×1 column per channel.
-        Value fcx = Value::matrix(M, C,
-                                  wantSingle ? ValueType::SINGLE
-                                             : ValueType::DOUBLE, mr);
-        keel::f64 *fd = wantSingle ? nullptr : fcx.doubleDataMut();
-        keel::f32 *ff = wantSingle ? fcx.singleDataMut() : nullptr;
-        for (keel::usize c = 0; c < C; ++c) {
-            const keel::usize last = (c * F + F - 1) * M;
-            for (keel::usize i = 0; i < M; ++i) {
-                const keel::f64 v = readSpec(last + i);
-                if (ff) ff[c * M + i] = keel::as<keel::f32>(v);
-                else fd[c * M + i] = v;
-            }
-        }
-        *finalCondition = keel::move(fcx);
+        *finalCondition = Value::fromBuffer(Dims{M, C}, fcBuf.as_ref(), outType, mr);
     }
-    return out;
+    return Value::fromBuffer(Dims{F, C}, fluxBuf.as_ref(), outType, mr);
 }
 
 } // namespace numkit::audio

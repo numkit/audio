@@ -220,7 +220,7 @@ if(NOT TARGET stem::audio)
     FetchContent_Declare(
         stem_audio
         GIT_REPOSITORY https://github.com/stemcpp/audio.git
-        GIT_TAG        e2cf875b050ebe35b1c6f47ef7b4f5545c3a9384
+        GIT_TAG        f53b0515634a5a0fd12a063bf4b37295e7a7dd68
     )
     FetchContent_MakeAvailable(stem_audio)
 endif()
