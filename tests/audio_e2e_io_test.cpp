@@ -103,6 +103,20 @@ TEST_F(AudioE2EIoTest, RejectsEmptyAndInvalidParameters) {
     EXPECT_THROW(engine_->eval("spectralFlux([4 1; 3 2; 2 3; 1 4], [100; 200; 300; 400], 'NormType', []);"), numkit::Error);
     EXPECT_THROW(engine_->eval("pitch(zeros(1600, 1), 8000, 'Range', 'ab');"), numkit::Error);
     EXPECT_THROW(engine_->eval("pitch(zeros(1600, 1), 8000, 'Range', [NaN 400]);"), numkit::Error);
+
+    auto expectAudioreadErr = [&](const char *expr, const char *expectedId) {
+        try {
+            engine_->eval(expr);
+            FAIL() << "Expected Error for: " << expr;
+        } catch (const numkit::Error &e) {
+            EXPECT_STREQ(e.identifier().c_str(), expectedId) << expr;
+        }
+    };
+    expectAudioreadErr("audioread('bad_oob.wav', 'foobar');", "numkit:audioread:dataType");
+    expectAudioreadErr("audioread('bad_oob.wav', 'native', [1 2]);", "numkit:audioread:samples");
+    expectAudioreadErr("audioread('bad_oob.wav', [10]);", "numkit:audioread:samples");
+    expectAudioreadErr("audioread('bad_oob.wav', [20 10]);", "numkit:audioread:samples");
+    expectAudioreadErr("audioread('bad_oob.wav', 'double', 'native');", "numkit:audioread:samples");
 }
 
 namespace {

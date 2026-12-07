@@ -105,38 +105,19 @@ void runCepstralPipe(keel::MutArrayRef<Value> outs,
 
 Value cepstralCoefficients(const Value &S, keel::ArrayRef<Value> opts, keel::Allocator *mr)
 {
+    static constexpr argcheck::EnumChoice<stem::audio::CepstralRectification> kRectChoices[] = {
+        {"log", stem::audio::CepstralRectification::Log},
+        {"cubic-root", stem::audio::CepstralRectification::CubicRoot},
+        {"none", stem::audio::CepstralRectification::None},
+    };
+
     keel::i32 nc = 13;
     auto rect = stem::audio::CepstralRectification::Log;
-
-    for (keel::usize i = 0u; i < opts.size(); i += 2u) {
-        if (!(opts[i].isChar() || opts[i].isString()) || i + 1u >= opts.size())
-            throw Error(keel::format("cepstralCoefficients: expected a name-value pair at argument {}.", i + 2u),
-                        0, 0, "cepstralCoefficients", "", "numkit:cepstralCoefficients:nargin");
-        keel::String name = opts[i].toString();
-        name.to_ascii_lower_in_place();
-        if (name == "numcoeffs" || name == "num") {
-            const keel::i32 argPos = keel::as<keel::i32>(i + 3u);
-            nc = argcheck::expectedPositiveInteger(
-                argcheck::expectedReal(opts[i + 1u], argPos, "NumCoeffs", "cepstralCoefficients"),
-                argPos, "NumCoeffs", "cepstralCoefficients");
-        } else if (name == "rectification" || name == "rect") {
-            keel::String val = opts[i + 1u].toString();
-            val.to_ascii_lower_in_place();
-            if (val == "log") rect = stem::audio::CepstralRectification::Log;
-            else if (val == "cubic-root") rect = stem::audio::CepstralRectification::CubicRoot;
-            else if (val == "none") rect = stem::audio::CepstralRectification::None;
-            else
-                throw Error(keel::format("cepstralCoefficients: Rectification must be "
-                                         "'log', 'cubic-root' or 'none' (got '{}').", val),
-                            0, 0, "cepstralCoefficients", "",
-                            "numkit:cepstralCoefficients:rectification");
-        } else {
-            throw Error(keel::format("cepstralCoefficients: unrecognized name-value "
-                                     "argument '{}' (expected NumCoeffs or Rectification).", name),
-                        0, 0, "cepstralCoefficients", "",
-                        "numkit:cepstralCoefficients:TooManyInputs");
-        }
-    }
+    argcheck::ArgParser parser(opts, "cepstralCoefficients", 2u);
+    parser.unknownTag("TooManyInputs").parse(
+        argcheck::optInt(nc, "NumCoeffs", 2.0).tag("BadN"),
+        argcheck::optEnum(rect, "Rectification", kRectChoices).tag("rectification")
+    );
 
     if (S.type() == ValueType::COMPLEX)
         throw Error("cepstralCoefficients: input 1 (S) must be real.",
@@ -148,11 +129,6 @@ Value cepstralCoefficients(const Value &S, keel::ArrayRef<Value> opts, keel::All
                                  "single (got a {} array).", mtypeName(S.type())),
                     0, 0, "cepstralCoefficients", "",
                     "numkit:cepstralCoefficients:invalidType");
-    if (nc <= 1)
-        throw Error(keel::format("cepstralCoefficients: NumCoeffs must be an integer "
-                                 "greater than 1 (got {}).", nc),
-                    0, 0, "cepstralCoefficients", "",
-                    "numkit:cepstralCoefficients:BadN");
     if (rect != stem::audio::CepstralRectification::None) {
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         const auto sv = S.viewDouble(scratch);

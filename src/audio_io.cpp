@@ -17,6 +17,7 @@
 
 #include <numkit/audio.hpp>
 #include <numkit/sys/fs_context.hpp>
+#include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
 
@@ -60,48 +61,42 @@ void audioread(keel::MutArrayRef<Value> outs, const Value &filename, const Value
         throw Error("audioread: filename must be a string",
                     0, 0, "audioread", "", "numkit:audioread:type");
 
+    static constexpr argcheck::EnumChoice<bool> kDataTypeChoices[] = {
+        {"double", false},
+        {"native", true},
+    };
+
     const keel::String path = filename.toString();
     keel::i64 startSample = 1;
     keel::i64 endSample = -1;
     bool nativeType = false;
 
-    const Value *const extras[2] = {&samplesOrType, &dataType};
-    for (const Value *arg : extras) {
-        if (arg->isUnset()) continue;
-        if (arg->isChar() || arg->isString()) {
-            keel::String opt = arg->toString();
-            opt.to_ascii_lower_in_place();
-            if (opt == "native") nativeType = true;
-            else if (opt == "double") nativeType = false;
-        } else if (arg->isNumeric()) {
-            if (arg->isComplex())
-                throw Error("audioread: samples range must be real numeric",
+    argcheck::SlotParser slots("audioread", 2u, samplesOrType, dataType);
+    slots.consumeTrailingEnum(nativeType, kDataTypeChoices, "dataType", "dataType");
+    if (const Value *s = slots.consumeIfPresent(/*treatEmptyAsOmitted=*/true)) {
+        const keel::i32 sPos = slots.argPos(slots.pos() - 1u);
+        if (!s->isNumeric() || s->isComplex() || s->numel() != 2u) {
+            throw Error(keel::format("audioread: input {} (samples) must be a 2-element real numeric vector [start finish].", sPos),
+                        0, 0, "audioread", "", "numkit:audioread:samples");
+        }
+        const keel::f64 s0 = s->elemAsDouble(0u);
+        const keel::f64 s1 = s->elemAsDouble(1u);
+        if (!keel::is_finite(s0) || !keel::is_integer(s0) || s0 < 1.0 || s0 > 9007199254740991.0) {
+            throw Error("audioread: start sample must be a finite positive integer",
+                        0, 0, "audioread", "", "numkit:audioread:samples");
+        }
+        startSample = keel::as<keel::i64>(s0);
+        if (keel::is_inf(s1) && s1 > 0.0) {
+            endSample = -1;
+        } else {
+            if (!keel::is_finite(s1) || !keel::is_integer(s1) || s1 < s0 || s1 > 9007199254740991.0) {
+                throw Error("audioread: end sample must be an integer >= start sample or Inf",
                             0, 0, "audioread", "", "numkit:audioread:samples");
-            const keel::usize n = arg->numel();
-            if (n >= 1u) {
-                const keel::f64 s0 = arg->elemAsDouble(0u);
-                if (!keel::is_finite(s0) || !keel::is_integer(s0)
-                    || s0 < 1.0 || s0 > 9007199254740992.0) {
-                    throw Error("audioread: start sample must be a finite positive integer",
-                                0, 0, "audioread", "", "numkit:audioread:samples");
-                }
-                startSample = keel::as<keel::i64>(s0);
             }
-            if (n >= 2u) {
-                const keel::f64 s1 = arg->elemAsDouble(1u);
-                if (keel::is_inf(s1) && s1 > 0.0) {
-                    endSample = -1;
-                } else {
-                    if (!keel::is_finite(s1) || !keel::is_integer(s1)
-                        || s1 < 1.0 || s1 > 9007199254740992.0) {
-                        throw Error("audioread: end sample must be a positive integer or Inf",
-                                    0, 0, "audioread", "", "numkit:audioread:samples");
-                    }
-                    endSample = keel::as<keel::i64>(s1);
-                }
-            }
+            endSample = keel::as<keel::i64>(s1);
         }
     }
+    slots.expectEnd();
 
     auto rp = resolveFs(fs).resolvePath(path.as_ref());
     if (!rp.fs || !rp.fs->exists(rp.path))
@@ -241,28 +236,13 @@ void audiowrite(const Value &filename, const Value &y, const Value &sampleRateVa
     keel::String title;
     keel::String artist;
     keel::String comment;
-    for (keel::usize i = 0u; i + 1u < opts.size(); i += 2u) {
-        if (!opts[i].isChar() && !opts[i].isString()) continue;
-        keel::String key = opts[i].toString();
-        key.to_ascii_lower_in_place();
-        if (key == "bitspersample") {
-            const Value &bpsVal = opts[i + 1u];
-            if (!bpsVal.isNumeric() || bpsVal.isComplex() || bpsVal.numel() != 1u)
-                throw Error("audiowrite: BitsPerSample must be a positive real numeric scalar",
-                            0, 0, "audiowrite", "", "numkit:audiowrite:bitsPerSample");
-            const keel::f64 bps = bpsVal.elemAsDouble(0u);
-            if (!keel::is_finite(bps) || !keel::is_integer(bps) || bps < 1.0 || bps > 65535.0)
-                throw Error("audiowrite: BitsPerSample must be an integer in [1, 65535]",
-                            0, 0, "audiowrite", "", "numkit:audiowrite:bitsPerSample");
-            bitsPerSample = keel::as<keel::u16>(bps);
-        } else if (key == "title") {
-            title = opts[i + 1u].toString();
-        } else if (key == "artist") {
-            artist = opts[i + 1u].toString();
-        } else if (key == "comment") {
-            comment = opts[i + 1u].toString();
-        }
-    }
+    argcheck::ArgParser parser(opts, "audiowrite", 4u);
+    parser.parse(
+        argcheck::optSize(bitsPerSample, "BitsPerSample", 1.0, 65535.0).tag("bitsPerSample"),
+        argcheck::optString(title, "Title"),
+        argcheck::optString(artist, "Artist"),
+        argcheck::optString(comment, "Comment")
+    );
 
     if (bitsPerSample != 8u && bitsPerSample != 16u && bitsPerSample != 24u
         && bitsPerSample != 32u && bitsPerSample != 64u) {

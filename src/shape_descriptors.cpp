@@ -15,6 +15,7 @@
 #include <stem/audio.h>
 
 #include <numkit/audio.hpp>
+#include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
 #include <numkit/value/value_type.hpp>
@@ -55,34 +56,23 @@ StftOptions parseStftOptions(keel::ArrayRef<Value> opts,
                              keel::f64 *thresholdOut = nullptr)
 {
     StftOptions stft;
-    for (keel::usize i = 0u; i < opts.size();) {
-        if (!opts[i].isChar() && !opts[i].isString())
-            throw Error(keel::format("{}: unexpected argument at position {}.", fn, baseArgIdx + i + 1u),
-                        0, 0, fn, "", keel::format("numkit:{}:nargin", fn));
-        keel::String name = opts[i].toString();
-        name.to_ascii_lower_in_place();
-        if (i + 1u >= opts.size())
-            throw Error(keel::format("{}: '{}' needs a value.", fn, name),
-                        0, 0, fn, "", keel::format("numkit:{}:nargin", fn));
-        if (name == "window") {
-            stft.Window = opts[i + 1u];
-            i += 2u;
-        } else if (name == "overlaplength") {
-            stft.OverlapLength = opts[i + 1u];
-            i += 2u;
-        } else if (name == "fftlength") {
-            stft.FFTLength = opts[i + 1u];
-            i += 2u;
-        } else if (name == "range") {
-            stft.Range = opts[i + 1u];
-            i += 2u;
-        } else if (thresholdOut && name == "threshold") {
-            *thresholdOut = opts[i + 1u].toScalar();
-            i += 2u;
-        } else {
-            throw Error(keel::format("{}: unrecognized name-value argument '{}'.", fn, name),
-                        0, 0, fn, "", keel::format("numkit:{}:TooManyInputs", fn));
-        }
+    argcheck::ArgParser parser(opts, fn, baseArgIdx + 1u);
+    parser.unknownTag("TooManyInputs");
+    if (thresholdOut) {
+        parser.parse(
+            argcheck::optValue(stft.Window, "Window"),
+            argcheck::optValue(stft.OverlapLength, "OverlapLength"),
+            argcheck::optValue(stft.FFTLength, "FFTLength"),
+            argcheck::optValue(stft.Range, "Range"),
+            argcheck::optReal(*thresholdOut, "Threshold")
+        );
+    } else {
+        parser.parse(
+            argcheck::optValue(stft.Window, "Window"),
+            argcheck::optValue(stft.OverlapLength, "OverlapLength"),
+            argcheck::optValue(stft.FFTLength, "FFTLength"),
+            argcheck::optValue(stft.Range, "Range")
+        );
     }
     return stft;
 }
@@ -385,12 +375,10 @@ Value spectralFlatness(const Value &x, const Value &f, keel::ArrayRef<Value> opt
 Value spectralRolloffPoint(const Value &x, const Value &f, keel::ArrayRef<Value> opts, keel::Allocator *mr)
 {
     keel::f64 pct = 0.95;
-    keel::usize nvStart = 0u;
-    if (!opts.empty() && !opts[0].isChar() && !opts[0].isString()) {
-        pct = opts[0].toScalar();
-        nvStart = 1u;
-    }
-    const StftOptions stft = parseStftOptions(opts.slice(nvStart), 2u + nvStart, "spectralRolloffPoint", &pct);
+    argcheck::ArgParser parser(opts, "spectralRolloffPoint", 3u);
+    parser.optionalPositionalReal(pct, "Threshold");
+    const StftOptions stft = parseStftOptions(opts.slice(parser.pos()), 2u + parser.pos(),
+                                              "spectralRolloffPoint", &pct);
     const InputData d = prepareInput(mr, x, f, false, "spectralRolloffPoint", stft);
     const keel::f64 *fd = d.F.doubleData();
     return evalPerFrameChannel(mr, d, [fd, pct](const keel::f64 *col, keel::usize mBins) {
@@ -402,81 +390,34 @@ Value spectralRolloffPoint(const Value &x, const Value &f, keel::ArrayRef<Value>
 void spectralFlux(keel::MutArrayRef<Value> outs, const Value &x, const Value &f,
                   keel::ArrayRef<Value> opts, keel::Allocator *mr)
 {
-    const Value *ic = nullptr;
+    enum class SpectrumKind { Power, Magnitude };
+    static constexpr argcheck::EnumChoice<SpectrumKind> kSpectrumChoices[] = {
+        {"power", SpectrumKind::Power},
+        {"magnitude", SpectrumKind::Magnitude},
+    };
+
     keel::f64 p = 2.0;
-    bool magnitude = false;
+    auto spectrumKind = SpectrumKind::Power;
     StftOptions stft;
 
-    for (keel::usize i = 0u; i < opts.size();) {
-        if (opts[i].isChar() || opts[i].isString()) {
-            keel::String name = opts[i].toString();
-            name.to_ascii_lower_in_place();
-            if (name == "normtype" || name == "norm") {
-                if (i + 1u >= opts.size())
-                    throw Error("spectralFlux: NormType needs a value.",
-                                0, 0, "spectralFlux", "", "numkit:spectralFlux:nargin");
-                const Value &v = opts[i + 1u];
-                if (v.type() == ValueType::COMPLEX)
-                    throw Error("spectralFlux: NormType must be real.",
-                                0, 0, "spectralFlux", "", "numkit:spectralFlux:mustBeReal");
-                if ((!v.isNumeric() && !v.isLogical()) || v.numel() != 1u)
-                    throw Error("spectralFlux: NormType must be a real numeric scalar.",
-                                0, 0, "spectralFlux", "", "numkit:spectralFlux:normType");
-                p = v.elemAsDouble(0u);
-                i += 2u;
-            } else if (name == "spectrumtype" || name == "spect") {
-                if (i + 1u >= opts.size())
-                    throw Error("spectralFlux: SpectrumType needs a value.",
-                                0, 0, "spectralFlux", "", "numkit:spectralFlux:nargin");
-                keel::String val = opts[i + 1u].toString();
-                val.to_ascii_lower_in_place();
-                const bool isPow = keel::StringRef("power").starts_with(val.as_ref());
-                const bool isMag = keel::StringRef("magnitude").starts_with(val.as_ref());
-                if (isPow == isMag)
-                    throw Error(keel::format("spectralFlux: SpectrumType must be 'power' or 'magnitude' (got '{}').", val),
-                                0, 0, "spectralFlux", "", "numkit:spectralFlux:spectrumType");
-                magnitude = isMag;
-                i += 2u;
-            } else if (name == "window") {
-                if (i + 1u >= opts.size())
-                    throw Error("spectralFlux: Window needs a value.",
-                                0, 0, "spectralFlux", "", "numkit:spectralFlux:nargin");
-                stft.Window = opts[i + 1u];
-                i += 2u;
-            } else if (name == "overlaplength") {
-                if (i + 1u >= opts.size())
-                    throw Error("spectralFlux: OverlapLength needs a value.",
-                                0, 0, "spectralFlux", "", "numkit:spectralFlux:nargin");
-                stft.OverlapLength = opts[i + 1u];
-                i += 2u;
-            } else if (name == "fftlength") {
-                if (i + 1u >= opts.size())
-                    throw Error("spectralFlux: FFTLength needs a value.",
-                                0, 0, "spectralFlux", "", "numkit:spectralFlux:nargin");
-                stft.FFTLength = opts[i + 1u];
-                i += 2u;
-            } else if (name == "range") {
-                if (i + 1u >= opts.size())
-                    throw Error("spectralFlux: Range needs a value.",
-                                0, 0, "spectralFlux", "", "numkit:spectralFlux:nargin");
-                stft.Range = opts[i + 1u];
-                i += 2u;
-            } else {
-                throw Error(keel::format("spectralFlux: unrecognized name-value argument '{}'.", name),
-                            0, 0, "spectralFlux", "", "numkit:spectralFlux:TooManyInputs");
-            }
-        } else {
-            if (ic)
-                throw Error(keel::format("spectralFlux: unexpected argument at position {}.", 2u + i + 1u),
-                            0, 0, "spectralFlux", "", "numkit:spectralFlux:nargin");
-            ic = &opts[i];
-            ++i;
-        }
-    }
-
-    if (p != 1.0 && p != 2.0)
-        throw Error(keel::format("spectralFlux: NormType must be 1 or 2 (got {}).", p),
-                    0, 0, "spectralFlux", "", "numkit:spectralFlux:normType");
+    argcheck::ArgParser parser(opts, "spectralFlux", 3u);
+    parser.unknownTag("TooManyInputs");
+    const Value *ic = parser.consumePositionalNonText();
+    parser.parse(
+        argcheck::optCustom("NormType", [&](const Value &v, keel::i32 pos, keel::StringRef fn) {
+            const keel::f64 d = argcheck::expectedReal(v, pos, "NormType", fn);
+            if (d != 1.0 && d != 2.0)
+                throw Error(keel::format("spectralFlux: NormType must be 1 or 2 (got {}).", d),
+                            0, 0, fn, "", "numkit:spectralFlux:normType");
+            p = d;
+        }).tag("normType"),
+        argcheck::optEnum(spectrumKind, "SpectrumType", kSpectrumChoices).tag("spectrumType"),
+        argcheck::optValue(stft.Window, "Window"),
+        argcheck::optValue(stft.OverlapLength, "OverlapLength"),
+        argcheck::optValue(stft.FFTLength, "FFTLength"),
+        argcheck::optValue(stft.Range, "Range")
+    );
+    const bool magnitude = (spectrumKind == SpectrumKind::Magnitude);
     if (f.type() == ValueType::COMPLEX)
         throw Error("spectralFlux: input 2 (f) must be real.",
                     0, 0, "spectralFlux", "", "numkit:spectralFlux:mustBeReal");
