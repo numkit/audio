@@ -39,10 +39,14 @@ Value pitch(const Value &x, const Value &fsVal, keel::ArrayRef<Value> opts, keel
         argcheck::optPair(minF, maxF, "Range").positive().ordered().tag("BadRange")
     );
 
+    argcheck::ArgVoice fsVoice;
+    fsVoice.notFinite = "expectedPositive";
+    fsVoice.notPositive = "expectedPositive";
+    argcheck::require(fsVal, "pitch", "fs", 2, argcheck::kNumericLogical,
+                      argcheck::Attr::Real | argcheck::Attr::Scalar |
+                      argcheck::Attr::Finite | argcheck::Attr::Positive,
+                      fsVoice);
     const keel::f64 fs = fsVal.toScalar();
-    if (!(fs > 0.0) || !keel::is_finite(fs))
-        throw Error("pitch: fs must be a finite positive scalar",
-                    0, 0, "pitch", "", "numkit:pitch:expectedPositive");
 
     const keel::usize n = x.numel();
     const keel::usize numFrames = stem::audio::audio_frame_count(n, fs, 0.052, 0.042);
@@ -65,10 +69,14 @@ Value pitch(const Value &x, const Value &fsVal, keel::ArrayRef<Value> opts, keel
 
 Value harmonicRatio(const Value &x, const Value &fsVal, keel::Allocator *mr)
 {
+    argcheck::ArgVoice fsVoice;
+    fsVoice.notFinite = "expectedPositive";
+    fsVoice.notPositive = "expectedPositive";
+    argcheck::require(fsVal, "harmonicRatio", "fs", 2, argcheck::kNumericLogical,
+                      argcheck::Attr::Real | argcheck::Attr::Scalar |
+                      argcheck::Attr::Finite | argcheck::Attr::Positive,
+                      fsVoice);
     const keel::f64 fs = fsVal.toScalar();
-    if (!(fs > 0.0) || !keel::is_finite(fs))
-        throw Error("harmonicRatio: fs must be a finite positive scalar",
-                    0, 0, "harmonicRatio", "", "numkit:harmonicRatio:expectedPositive");
 
     const keel::usize n = x.numel();
     const keel::usize numFrames = stem::audio::audio_frame_count(n, fs, 0.03, 0.02);

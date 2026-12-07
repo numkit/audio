@@ -41,16 +41,6 @@ struct InputData {
     keel::usize numFrames = 0u;
 };
 
-void requireFloatClass(const Value &v, const char *fn, const char *argName, keel::i32 argNum)
-{
-    if (v.type() == ValueType::SINGLE || v.type() == ValueType::DOUBLE
-        || v.type() == ValueType::COMPLEX || v.type() == ValueType::EMPTY)
-        return;
-    throw Error(keel::format("{}: input {} ({}) must be single or double, not {}.",
-                             fn, argNum, argName, mtypeName(v.type())),
-                0, 0, fn, "", keel::format("numkit:{}:invalidType", fn));
-}
-
 StftOptions parseStftOptions(keel::ArrayRef<Value> opts,
                              keel::usize baseArgIdx,
                              const char *fn,
@@ -85,10 +75,13 @@ InputData prepareInput(keel::Allocator *mr,
                        const char *fn,
                        const StftOptions &opts)
 {
+    argcheck::ArgVoice floatVoice;
+    floatVoice.badClass = "invalidType";
+
     InputData d;
     d.wantSingle = (x.type() == ValueType::SINGLE);
     if (f.numel() != 1u) {
-        requireFloatClass(x, fn, "x", 1);
+        argcheck::requireFloat(x, fn, "x", 1, argcheck::Attr::None, floatVoice);
         if (x.dims().rows() < 2u)
             throw Error(keel::format("{}: Expected the number of rows of \"x\" to be larger than 1.", fn),
                         0, 0, fn, "", keel::format("numkit:{}:insufficientSignalLength", fn));
@@ -104,25 +97,15 @@ InputData prepareInput(keel::Allocator *mr,
         return d;
     }
 
-    requireFloatClass(x, fn, "x", 1);
-    if (x.type() == ValueType::COMPLEX)
-        throw Error(keel::format("{}: input 1 (x) must be real.", fn),
-                    0, 0, fn, "", keel::format("numkit:{}:expectedReal", fn));
-    if (x.isEmpty())
-        throw Error(keel::format("{}: input 1 (x) must be nonempty.", fn),
-                    0, 0, fn, "", keel::format("numkit:{}:expectedNonempty", fn));
-    if (x.dims().pages() > 1u)
-        throw Error(keel::format("{}: Expected x to be two-dimensional.", fn),
-                    0, 0, fn, "", keel::format("numkit:{}:expected2D", fn));
+    argcheck::requireRealFloat(x, fn, "x", 1,
+                               argcheck::Attr::Nonempty | argcheck::Attr::Matrix2D | argcheck::Attr::Finite,
+                               floatVoice);
     if (x.dims().rows() < 2u)
         throw Error(keel::format("{}: Expected the length of the signals in \"x\" to be larger than 1.", fn),
                     0, 0, fn, "", keel::format("numkit:{}:insufficientSignalLength", fn));
 
     keel::ArenaTemp xScratch = keel::get_scratch(mr);
     const auto xv = x.viewDouble(xScratch);
-    if (!keel::vmath::all_finite(xv))
-        throw Error(keel::format("{}: input 1 (x) must be finite.", fn),
-                    0, 0, fn, "", keel::format("numkit:{}:expectedFinite", fn));
 
     const keel::f64 fs = f.elemAsDouble(0u);
     const keel::usize xLen = x.dims().rows();
@@ -151,28 +134,17 @@ InputData prepareInput(keel::Allocator *mr,
         }
     } else {
         const Value &W = opts.Window;
-        requireFloatClass(W, fn, "Window", 3);
-        if (W.type() == ValueType::COMPLEX)
-            throw Error(keel::format("{}: input Window must be real.", fn),
-                        0, 0, fn, "", keel::format("numkit:{}:expectedReal", fn));
-        if (W.numel() == 0u)
-            throw Error(keel::format("{}: input Window must be nonempty.", fn),
-                        0, 0, fn, "", keel::format("numkit:{}:expectedNonempty", fn));
-        if (W.dims().cols() != 1u && W.numel() > 1u)
-            throw Error(keel::format("{}: input Window must be a column vector.", fn),
-                        0, 0, fn, "", keel::format("numkit:{}:expectedColumn", fn));
+        argcheck::requireRealFloat(W, fn, "Window", 3,
+                                   argcheck::Attr::Nonempty | argcheck::Attr::Column | argcheck::Attr::Finite,
+                                   floatVoice);
         const keel::usize wn = W.numel();
-        keel::ArenaTemp wScratch = keel::get_scratch(mr);
-        const auto wv = W.viewDouble(wScratch);
-        if (!keel::vmath::all_finite(wv))
-            throw Error(keel::format("{}: input Window must be finite.", fn),
-                        0, 0, fn, "", keel::format("numkit:{}:expectedFinite", fn));
         if (wn <= 2u || wn > xLen)
             throw Error(keel::format("{}: numel(Window) must be greater than 2 and at most the signal length {} (got {}).",
                                      fn, xLen, wn),
                         0, 0, fn, "", keel::format("numkit:{}:notLessEqual", fn));
+        keel::ArenaTemp wScratch = keel::get_scratch(mr);
         winLen = wn;
-        win.assign(wv);
+        win.assign(W.viewDouble(wScratch));
     }
 
     keel::usize overlap = 0u;
@@ -181,20 +153,10 @@ InputData prepareInput(keel::Allocator *mr,
         overlap = (oNat > 80.0) ? keel::as<keel::usize>(oNat) : (winLen / 2u);
     } else {
         const Value &O = opts.OverlapLength;
-        requireFloatClass(O, fn, "OverlapLength", 3);
-        if (O.type() == ValueType::COMPLEX)
-            throw Error(keel::format("{}: input OverlapLength must be real.", fn),
-                        0, 0, fn, "", keel::format("numkit:{}:expectedReal", fn));
-        if (O.numel() != 1u)
-            throw Error(keel::format("{}: input OverlapLength must be a scalar.", fn),
-                        0, 0, fn, "", keel::format("numkit:{}:expectedScalar", fn));
+        argcheck::requireRealFloat(O, fn, "OverlapLength", 3,
+                                   argcheck::Attr::Scalar | argcheck::Attr::Integer | argcheck::Attr::Nonnegative,
+                                   floatVoice);
         const keel::f64 v = O.elemAsDouble(0u);
-        if (!(v == keel::floor(v)))
-            throw Error(keel::format("{}: input OverlapLength must be an integer.", fn),
-                        0, 0, fn, "", keel::format("numkit:{}:expectedInteger", fn));
-        if (v < 0.0)
-            throw Error(keel::format("{}: input OverlapLength must be nonnegative.", fn),
-                        0, 0, fn, "", keel::format("numkit:{}:expectedNonnegative", fn));
         if (v >= keel::as<keel::f64>(winLen))
             throw Error(keel::format("{}: OverlapLength must be smaller than the window length {}.",
                                      fn, winLen),
@@ -205,16 +167,15 @@ InputData prepareInput(keel::Allocator *mr,
     keel::usize nfft = winLen;
     if (!opts.FFTLength.isEmpty()) {
         const Value &Nv = opts.FFTLength;
-        if (Nv.type() == ValueType::COMPLEX)
-            throw Error(keel::format("{}: input FFTLength must be real.", fn),
-                        0, 0, fn, "", keel::format("numkit:{}:expectedReal", fn));
-        if (Nv.numel() != 1u)
-            throw Error(keel::format("{}: input FFTLength must be a scalar.", fn),
-                        0, 0, fn, "", keel::format("numkit:{}:expectedScalar", fn));
+        argcheck::ArgVoice nVoice;
+        nVoice.notInteger = "mustBePositive";
+        nVoice.notPositive = "mustBePositive";
+        nVoice.notFinite = "mustBePositive";
+        argcheck::require(Nv, fn, "FFTLength", 3, argcheck::kNumericLogical,
+                          argcheck::Attr::Real | argcheck::Attr::Scalar |
+                          argcheck::Attr::Positive | argcheck::Attr::Integer,
+                          nVoice);
         const keel::f64 v = Nv.elemAsDouble(0u);
-        if (!(v == keel::floor(v)) || v <= 0.0)
-            throw Error(keel::format("{}: input FFTLength must be a positive integer.", fn),
-                        0, 0, fn, "", keel::format("numkit:{}:mustBePositive", fn));
         if (v < 2.0)
             throw Error(keel::format("{}: FFTLength must be at least 2.", fn),
                         0, 0, fn, "", keel::format("numkit:{}:mustBeGreaterThanOrEqual", fn));
@@ -229,11 +190,8 @@ InputData prepareInput(keel::Allocator *mr,
     keel::f64 rHi = (fs > 1.0) ? keel::floor(fs / 2.0) : (fs / 2.0);
     if (!opts.Range.isEmpty()) {
         const Value &R = opts.Range;
-        requireFloatClass(R, fn, "Range", 3);
-        if (R.type() == ValueType::COMPLEX)
-            throw Error(keel::format("{}: input Range must be real.", fn),
-                        0, 0, fn, "", keel::format("numkit:{}:expectedReal", fn));
-        if (R.numel() != 2u || R.dims().rows() != 1u)
+        argcheck::requireRealFloat(R, fn, "Range", 3, argcheck::Attr::Row, floatVoice);
+        if (R.numel() != 2u)
             throw Error(keel::format("{}: input Range must be a 1-by-2 row vector.", fn),
                         0, 0, fn, "", keel::format("numkit:{}:expectedRow", fn));
         rLo = R.elemAsDouble(0u);
@@ -427,20 +385,13 @@ void spectralFlux(keel::MutArrayRef<Value> outs, const Value &x, const Value &f,
         argcheck::optValue(stft.Range, "Range")
     );
     const bool magnitude = (spectrumKind == SpectrumKind::Magnitude);
-    if (f.type() == ValueType::COMPLEX)
-        throw Error("spectralFlux: input 2 (f) must be real.",
-                    0, 0, "spectralFlux", "", "numkit:spectralFlux:mustBeReal");
-
-    {
-        keel::ArenaTemp fScratch = keel::get_scratch(mr);
-        const auto fv = f.viewDouble(fScratch);
-        if (!keel::vmath::all_nonnegative(fv))
-            throw Error("spectralFlux: input 2 (f) must be nonnegative.",
-                        0, 0, "spectralFlux", "", "numkit:spectralFlux:mustBeNonnegative");
-        if (!keel::vmath::all_finite(fv))
-            throw Error("spectralFlux: input 2 (f) must be finite.",
-                        0, 0, "spectralFlux", "", "numkit:spectralFlux:mustBeFinite");
-    }
+    argcheck::ArgVoice fVoice;
+    fVoice.notReal = "mustBeReal";
+    fVoice.negative = "mustBeNonnegative";
+    fVoice.notFinite = "mustBeFinite";
+    argcheck::require(f, "spectralFlux", "f", 2, argcheck::kNumericLogicalChar,
+                      argcheck::Attr::Real | argcheck::Attr::Nonnegative | argcheck::Attr::Finite,
+                      fVoice);
 
     const bool timeForm = (f.numel() == 1u);
     const bool wantFc = (outs.size() >= 2u);

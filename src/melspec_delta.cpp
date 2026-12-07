@@ -78,14 +78,9 @@ void audioDelta(keel::MutArrayRef<Value> outs, const Value &x, const Value &wind
                     0, 0, "audioDelta", "", "numkit:audioDelta:BadWin");
     const Value *ic = slots.consumeIfPresent(/*treatEmptyAsOmitted=*/true);
 
-    if (x.type() == ValueType::COMPLEX)
-        throw Error("audioDelta: input 1 (x) must be real.",
-                    0, 0, "audioDelta", "", "numkit:audioDelta:expectedReal");
-    if (x.type() != ValueType::DOUBLE && x.type() != ValueType::SINGLE
-        && x.type() != ValueType::EMPTY)
-        throw Error(keel::format("audioDelta: input 1 (x) must be double or single "
-                                 "(got a {} array).", mtypeName(x.type())),
-                    0, 0, "audioDelta", "", "numkit:audioDelta:invalidType");
+    argcheck::ArgVoice xVoice;
+    xVoice.badClass = "invalidType";
+    argcheck::requireRealFloat(x, "audioDelta", "x", 1, argcheck::Attr::None, xVoice);
 
     const keel::usize l = keel::as<keel::usize>(wl);
     const keel::usize stateLen = l - 1u;

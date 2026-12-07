@@ -11,7 +11,6 @@
 #include <keel/ref.h>
 #include <keel/string.h>
 #include <keel/utf8.h>
-#include <keel/vmath.h>
 
 #include <stem/audio.h>
 
@@ -113,28 +112,12 @@ Value cepstralCoefficients(const Value &S, keel::ArrayRef<Value> opts, keel::All
         argcheck::optEnum(rect, "Rectification", kRectChoices).tag("rectification")
     );
 
-    if (S.type() == ValueType::COMPLEX)
-        throw Error("cepstralCoefficients: input 1 (S) must be real.",
-                    0, 0, "cepstralCoefficients", "",
-                    "numkit:cepstralCoefficients:expectedReal");
-    if (S.type() != ValueType::DOUBLE && S.type() != ValueType::SINGLE
-        && S.type() != ValueType::EMPTY)
-        throw Error(keel::format("cepstralCoefficients: input 1 (S) must be double or "
-                                 "single (got a {} array).", mtypeName(S.type())),
-                    0, 0, "cepstralCoefficients", "",
-                    "numkit:cepstralCoefficients:invalidType");
-    if (rect != stem::audio::CepstralRectification::None) {
-        const bool okNonneg = (S.type() == ValueType::SINGLE)
-            ? keel::vmath::all_nonnegative(S.singleData(), S.numel())
-            : keel::vmath::all_nonnegative(S.doubleData(), S.numel());
-        if (!okNonneg) {
-            throw Error(keel::format("cepstralCoefficients: input 1 (S) must be "
-                                     "nonnegative for the '{}' rectification (got a negative value).",
-                                     rect == stem::audio::CepstralRectification::CubicRoot ? "cubic-root" : "log"),
-                        0, 0, "cepstralCoefficients", "",
-                        "numkit:cepstralCoefficients:expectedNonnegative");
-        }
-    }
+    argcheck::ArgVoice sv;
+    sv.badClass = "invalidType";
+    argcheck::requireRealFloat(
+        S, "cepstralCoefficients", "S", 1,
+        (rect != stem::audio::CepstralRectification::None) ? argcheck::Attr::Nonnegative : argcheck::Attr::None,
+        sv);
 
     const bool wantSingle = (S.type() == ValueType::SINGLE);
     const Dims &d = S.dims();
