@@ -251,17 +251,17 @@ NUMKIT_AUDIO_API Value spectralSlope(const Value &x, const Value &f, keel::Array
 /// @throws numkit::Error  On invalid `NormType`/`SpectrumType` (`normType`, `spectrumType`), passing `previousSpectrum`
 ///                        with time-domain input (`InvalidFluxSyntax`), or mismatched `previousSpectrum` dimensions (`BadInitialConditions`).
 /// @see spectralCentroid, spectralCrest, spectralEntropy
-NUMKIT_AUDIO_API Value spectralFlux(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value spectralFlux(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @overload
 ///
-/// @param outs  Output buffer receiving `flux` (`outs[0]`) and optionally the final normalized spectrum `fc` (`outs[1]`, `M × NumChannels`, frequency-domain input only).
 /// @param x     Real time-domain signal or spectrum matrix.
 /// @param f     Finite nonnegative scalar sample rate or frequency vector.
 /// @param opts  Optional `previousSpectrum` and/or Name-Value options.
+/// @param outs  Output buffer receiving `flux` (`outs[0]`) and optionally the final normalized spectrum `fc` (`outs[1]`, `M × NumChannels`, frequency-domain input only).
 /// @param mr    Memory resource for output allocation (`nullptr` for process default).
 /// @throws numkit::Error  Throws `numkit:spectralFlux:nargoutchk` when 2 outputs are requested for time-domain `(x, fs)` input.
-NUMKIT_AUDIO_API void spectralFlux(keel::MutArrayRef<Value> outs, const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+NUMKIT_AUDIO_API void spectralFlux(const Value &x, const Value &f, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
 /// @overload
 ///
@@ -273,10 +273,10 @@ NUMKIT_AUDIO_API void spectralFlux(keel::MutArrayRef<Value> outs, const Value &x
 /// @return      Tuple `(flux, finalSpectrum)` where `finalSpectrum` has shape `M × NumChannels`.
 /// @throws numkit::Error  Throws `numkit:spectralFlux:nargoutchk` if called with scalar time-domain \p f.
 template <keel::usize N> requires (N == 2u)
-inline ValueOut<N> spectralFlux(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr)
+[[nodiscard]] inline ValueOut<N> spectralFlux(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr)
 {
     Value buf[N];
-    spectralFlux(keel::MutArrayRef<Value>(buf, N), x, f, opts, mr);
+    spectralFlux(x, f, opts, keel::MutArrayRef<Value>(buf, N), mr);
     return moveValueOut<N>(buf);
 }
 
@@ -369,17 +369,17 @@ NUMKIT_AUDIO_API Value spectralSkewness(const Value &x, const Value &f, keel::Ar
 /// @return          `numBands × NumFrames` `DOUBLE` mel-band power matrix `S`.
 /// @throws numkit::Error  On non-positive/non-finite \p fs (`expectedPositive`) or non-integer/non-positive \p numBands.
 /// @see mfcc, hz2mel, audioDelta
-NUMKIT_AUDIO_API Value melSpectrogram(const Value &x, const Value &fs, const Value &numBands = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value melSpectrogram(const Value &x, const Value &fs, const Value &numBands = Value(), keel::Allocator *mr = nullptr);
 
 /// @overload
 ///
-/// @param outs      Output slice filled up to its length (`S`, `F`, `T`): `S` (`numBands × NumFrames`),
-///                  `F` (`1 × numBands` band centers in Hz), `T` (`NumFrames × 1` frame centers in s).
 /// @param x         Real audio vector.
 /// @param fs        Finite positive sample rate in Hz.
 /// @param numBands  Optional positive integer number of mel bands (unset defaults to `32`).
+/// @param outs      Output slice filled up to its length (`S`, `F`, `T`): `S` (`numBands × NumFrames`),
+///                  `F` (`1 × numBands` band centers in Hz), `T` (`NumFrames × 1` frame centers in s).
 /// @param mr        Memory resource for output allocation (`nullptr` for process default).
-NUMKIT_AUDIO_API void melSpectrogram(keel::MutArrayRef<Value> outs, const Value &x, const Value &fs, const Value &numBands = Value(), keel::Allocator *mr = nullptr);
+NUMKIT_AUDIO_API void melSpectrogram(const Value &x, const Value &fs, const Value &numBands, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
 /// @overload
 ///
@@ -390,10 +390,10 @@ NUMKIT_AUDIO_API void melSpectrogram(keel::MutArrayRef<Value> outs, const Value 
 /// @param mr        Memory resource for output allocation (`nullptr` for process default).
 /// @return          `keel::Tuple` containing `(S, F)` or `(S, F, T)`.
 template <keel::usize N> requires (N == 2u || N == 3u)
-inline ValueOut<N> melSpectrogram(const Value &x, const Value &fs, const Value &numBands = Value(), keel::Allocator *mr = nullptr)
+[[nodiscard]] inline ValueOut<N> melSpectrogram(const Value &x, const Value &fs, const Value &numBands = Value(), keel::Allocator *mr = nullptr)
 {
     Value buf[N];
-    melSpectrogram(keel::MutArrayRef<Value>(buf, N), x, fs, numBands, mr);
+    melSpectrogram(x, fs, numBands, keel::MutArrayRef<Value>(buf, N), mr);
     return moveValueOut<N>(buf);
 }
 
@@ -411,16 +411,16 @@ inline ValueOut<N> melSpectrogram(const Value &x, const Value &fs, const Value &
 /// @throws numkit::Error    On even or `< 3` \p windowLength (`BadWin`), non-float/complex \p x (`invalidType`, `expectedReal`),
 ///                          or invalid \p initialCondition shape (`BadInitialConditions`).
 /// @see mfcc, gtcc, melSpectrogram
-NUMKIT_AUDIO_API Value audioDelta(const Value &x, const Value &windowLength = Value(), const Value &initialCondition = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value audioDelta(const Value &x, const Value &windowLength = Value(), const Value &initialCondition = Value(), keel::Allocator *mr = nullptr);
 
 /// @overload
 ///
-/// @param outs              Output slice receiving `delta` (`outs[0]`) and optionally `finalCondition` (`outs[1]`, `(windowLength - 1) × Channels`).
 /// @param x                 Real feature matrix (`TimeSteps × Channels`).
 /// @param windowLength      Optional odd integer window length >= 3 (unset defaults to `9`).
 /// @param initialCondition  Optional filter state matrix.
+/// @param outs              Output slice receiving `delta` (`outs[0]`) and optionally `finalCondition` (`outs[1]`, `(windowLength - 1) × Channels`).
 /// @param mr                Memory resource for output allocation (`nullptr` for process default).
-NUMKIT_AUDIO_API void audioDelta(keel::MutArrayRef<Value> outs, const Value &x, const Value &windowLength = Value(), const Value &initialCondition = Value(), keel::Allocator *mr = nullptr);
+NUMKIT_AUDIO_API void audioDelta(const Value &x, const Value &windowLength, const Value &initialCondition, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
 /// @overload
 ///
@@ -431,10 +431,10 @@ NUMKIT_AUDIO_API void audioDelta(keel::MutArrayRef<Value> outs, const Value &x, 
 /// @param mr                Memory resource for output allocation (`nullptr` for process default).
 /// @return                  Tuple `(delta, finalCondition)` where `finalCondition` has shape `(windowLength - 1) × Channels`.
 template <keel::usize N> requires (N == 2u)
-inline ValueOut<N> audioDelta(const Value &x, const Value &windowLength = Value(), const Value &initialCondition = Value(), keel::Allocator *mr = nullptr)
+[[nodiscard]] inline ValueOut<N> audioDelta(const Value &x, const Value &windowLength = Value(), const Value &initialCondition = Value(), keel::Allocator *mr = nullptr)
 {
     Value buf[N];
-    audioDelta(keel::MutArrayRef<Value>(buf, N), x, windowLength, initialCondition, mr);
+    audioDelta(x, windowLength, initialCondition, keel::MutArrayRef<Value>(buf, N), mr);
     return moveValueOut<N>(buf);
 }
 
@@ -474,16 +474,16 @@ NUMKIT_AUDIO_API Value cepstralCoefficients(const Value &S, keel::ArrayRef<Value
 /// @return           `NumFrames × (numCoeffs + 1)` `DOUBLE` matrix of MFCC features.
 /// @throws numkit::Error  On non-positive/non-finite \p fs (`expectedPositive`) or \p numCoeffs <= 1 (`BadN`).
 /// @see gtcc, cepstralCoefficients, melSpectrogram, audioDelta
-NUMKIT_AUDIO_API Value mfcc(const Value &x, const Value &fs, const Value &numCoeffs = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value mfcc(const Value &x, const Value &fs, const Value &numCoeffs = Value(), keel::Allocator *mr = nullptr);
 
 /// @overload
 ///
-/// @param outs       Output slice receiving `coeffs`, and optionally `delta` and `deltaDelta`, each `NumFrames × (numCoeffs + 1)`.
 /// @param x          Real 1-D audio signal.
 /// @param fs         Finite positive sample rate in Hz (scalar).
 /// @param numCoeffs  Optional positive integer > 1 (unset defaults to `13`).
+/// @param outs       Output slice receiving `coeffs`, and optionally `delta` and `deltaDelta`, each `NumFrames × (numCoeffs + 1)`.
 /// @param mr         Memory resource for output allocation (`nullptr` for process default).
-NUMKIT_AUDIO_API void mfcc(keel::MutArrayRef<Value> outs, const Value &x, const Value &fs, const Value &numCoeffs = Value(), keel::Allocator *mr = nullptr);
+NUMKIT_AUDIO_API void mfcc(const Value &x, const Value &fs, const Value &numCoeffs, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
 /// @overload
 ///
@@ -494,10 +494,10 @@ NUMKIT_AUDIO_API void mfcc(keel::MutArrayRef<Value> outs, const Value &x, const 
 /// @param mr         Memory resource for output allocation (`nullptr` for process default).
 /// @return           `keel::Tuple` containing 2 or 3 matrices of shape `NumFrames × (numCoeffs + 1)`.
 template <keel::usize N> requires (N == 2u || N == 3u)
-inline ValueOut<N> mfcc(const Value &x, const Value &fs, const Value &numCoeffs = Value(), keel::Allocator *mr = nullptr)
+[[nodiscard]] inline ValueOut<N> mfcc(const Value &x, const Value &fs, const Value &numCoeffs = Value(), keel::Allocator *mr = nullptr)
 {
     Value buf[N];
-    mfcc(keel::MutArrayRef<Value>(buf, N), x, fs, numCoeffs, mr);
+    mfcc(x, fs, numCoeffs, keel::MutArrayRef<Value>(buf, N), mr);
     return moveValueOut<N>(buf);
 }
 
@@ -514,16 +514,16 @@ inline ValueOut<N> mfcc(const Value &x, const Value &fs, const Value &numCoeffs 
 /// @return           `NumFrames × (numCoeffs + 1)` `DOUBLE` matrix of GTCC features.
 /// @throws numkit::Error  On non-positive/non-finite \p fs (`expectedPositive`) or \p numCoeffs <= 1 (`BadN`).
 /// @see mfcc, cepstralCoefficients, hz2erb, audioDelta
-NUMKIT_AUDIO_API Value gtcc(const Value &x, const Value &fs, const Value &numCoeffs = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value gtcc(const Value &x, const Value &fs, const Value &numCoeffs = Value(), keel::Allocator *mr = nullptr);
 
 /// @overload
 ///
-/// @param outs       Output slice receiving `coeffs`, and optionally `delta` and `deltaDelta`, each `NumFrames × (numCoeffs + 1)`.
 /// @param x          Real 1-D audio signal.
 /// @param fs         Finite positive sample rate in Hz (scalar).
 /// @param numCoeffs  Optional positive integer > 1 (unset defaults to `13`).
+/// @param outs       Output slice receiving `coeffs`, and optionally `delta` and `deltaDelta`, each `NumFrames × (numCoeffs + 1)`.
 /// @param mr         Memory resource for output allocation (`nullptr` for process default).
-NUMKIT_AUDIO_API void gtcc(keel::MutArrayRef<Value> outs, const Value &x, const Value &fs, const Value &numCoeffs = Value(), keel::Allocator *mr = nullptr);
+NUMKIT_AUDIO_API void gtcc(const Value &x, const Value &fs, const Value &numCoeffs, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
 /// @overload
 ///
@@ -534,10 +534,10 @@ NUMKIT_AUDIO_API void gtcc(keel::MutArrayRef<Value> outs, const Value &x, const 
 /// @param mr         Memory resource for output allocation (`nullptr` for process default).
 /// @return           `keel::Tuple` containing 2 or 3 matrices of shape `NumFrames × (numCoeffs + 1)`.
 template <keel::usize N> requires (N == 2u || N == 3u)
-inline ValueOut<N> gtcc(const Value &x, const Value &fs, const Value &numCoeffs = Value(), keel::Allocator *mr = nullptr)
+[[nodiscard]] inline ValueOut<N> gtcc(const Value &x, const Value &fs, const Value &numCoeffs = Value(), keel::Allocator *mr = nullptr)
 {
     Value buf[N];
-    gtcc(keel::MutArrayRef<Value>(buf, N), x, fs, numCoeffs, mr);
+    gtcc(x, fs, numCoeffs, keel::MutArrayRef<Value>(buf, N), mr);
     return moveValueOut<N>(buf);
 }
 
@@ -601,17 +601,17 @@ NUMKIT_AUDIO_API Value harmonicRatio(const Value &x, const Value &fs, keel::Allo
 /// @throws numkit::Error  On invalid path/range (`type`, `samples`), missing file (`fileNotFound`),
 ///                        unsupported container (`unsupportedFormat`), or decode failure (`decode`).
 /// @see audiowrite, audioinfo
-NUMKIT_AUDIO_API Value audioread(const Value &filename, const Value &samplesOrType = Value(), const Value &dataType = Value(), const FsContext *fs = nullptr, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value audioread(const Value &filename, const Value &samplesOrType = Value(), const Value &dataType = Value(), const FsContext *fs = nullptr, keel::Allocator *mr = nullptr);
 
 /// @overload
 ///
-/// @param outs           Output slice receiving `y` (`outs[0]`, `Frames × Channels`) and optionally scalar sample rate `Fs` (`outs[1]`, Hz).
 /// @param filename       Char/string path to the input audio file.
 /// @param samplesOrType  Optional frame range or data-type string.
 /// @param dataType       Optional `"double"`/`"native"` selector.
 /// @param fs             Filesystem session context (`nullptr` for `FsContext::defaultNative()`).
+/// @param outs           Output slice receiving `y` (`outs[0]`, `Frames × Channels`) and optionally scalar sample rate `Fs` (`outs[1]`, Hz).
 /// @param mr             Memory resource for output allocation (`nullptr` for process default).
-NUMKIT_AUDIO_API void audioread(keel::MutArrayRef<Value> outs, const Value &filename, const Value &samplesOrType = Value(), const Value &dataType = Value(), const FsContext *fs = nullptr, keel::Allocator *mr = nullptr);
+NUMKIT_AUDIO_API void audioread(const Value &filename, const Value &samplesOrType, const Value &dataType, const FsContext *fs, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
 /// @overload
 ///
@@ -623,10 +623,10 @@ NUMKIT_AUDIO_API void audioread(keel::MutArrayRef<Value> outs, const Value &file
 /// @param mr             Memory resource for output allocation (`nullptr` for process default).
 /// @return               Tuple `(y, fs)` with decoded sample matrix and scalar sample rate in Hz.
 template <keel::usize N> requires (N == 2u)
-inline ValueOut<N> audioread(const Value &filename, const Value &samplesOrType = Value(), const Value &dataType = Value(), const FsContext *fs = nullptr, keel::Allocator *mr = nullptr)
+[[nodiscard]] inline ValueOut<N> audioread(const Value &filename, const Value &samplesOrType = Value(), const Value &dataType = Value(), const FsContext *fs = nullptr, keel::Allocator *mr = nullptr)
 {
     Value buf[N];
-    audioread(keel::MutArrayRef<Value>(buf, N), filename, samplesOrType, dataType, fs, mr);
+    audioread(filename, samplesOrType, dataType, fs, keel::MutArrayRef<Value>(buf, N), mr);
     return moveValueOut<N>(buf);
 }
 
@@ -669,15 +669,15 @@ NUMKIT_AUDIO_API Value audioinfo(const Value &filename, const FsContext *fs = nu
 ///                  (1-based `Track` and `Channel`, times in seconds).
 /// @throws numkit::Error  On missing file (`fileNotFound`) or invalid/unsupported MIDI stream (`midi`).
 /// @see midiwrite, midiinfo
-NUMKIT_AUDIO_API Value midiread(const Value &filename, const FsContext *fs = nullptr, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value midiread(const Value &filename, const FsContext *fs = nullptr, keel::Allocator *mr = nullptr);
 
 /// @overload
 ///
-/// @param outs      Output slice receiving the `NumNotes × 6` note matrix (`outs[0]`) and optionally the metadata struct (`outs[1]`, see @ref midiinfo).
 /// @param filename  Char/string path to the Standard MIDI File.
 /// @param fs        Filesystem session context (`nullptr` for `FsContext::defaultNative()`).
+/// @param outs      Output slice receiving the `NumNotes × 6` note matrix (`outs[0]`) and optionally the metadata struct (`outs[1]`, see @ref midiinfo).
 /// @param mr        Memory resource for output allocation (`nullptr` for process default).
-NUMKIT_AUDIO_API void midiread(keel::MutArrayRef<Value> outs, const Value &filename, const FsContext *fs = nullptr, keel::Allocator *mr = nullptr);
+NUMKIT_AUDIO_API void midiread(const Value &filename, const FsContext *fs, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
 /// @overload
 ///
@@ -687,10 +687,10 @@ NUMKIT_AUDIO_API void midiread(keel::MutArrayRef<Value> outs, const Value &filen
 /// @param mr        Memory resource for output allocation (`nullptr` for process default).
 /// @return          Tuple `(notes, info)` with the `NumNotes × 6` note matrix and MIDI metadata struct.
 template <keel::usize N> requires (N == 2u)
-inline ValueOut<N> midiread(const Value &filename, const FsContext *fs = nullptr, keel::Allocator *mr = nullptr)
+[[nodiscard]] inline ValueOut<N> midiread(const Value &filename, const FsContext *fs = nullptr, keel::Allocator *mr = nullptr)
 {
     Value buf[N];
-    midiread(keel::MutArrayRef<Value>(buf, N), filename, fs, mr);
+    midiread(filename, fs, keel::MutArrayRef<Value>(buf, N), mr);
     return moveValueOut<N>(buf);
 }
 

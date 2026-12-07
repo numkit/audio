@@ -354,8 +354,8 @@ Value spectralRolloffPoint(const Value &x, const Value &f, keel::ArrayRef<Value>
     });
 }
 
-void spectralFlux(keel::MutArrayRef<Value> outs, const Value &x, const Value &f,
-                  keel::ArrayRef<Value> opts, keel::Allocator *mr)
+void spectralFlux(const Value &x, const Value &f, keel::ArrayRef<Value> opts,
+                  keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     enum class SpectrumKind { Power, Magnitude };
     static constexpr argcheck::EnumChoice<SpectrumKind> kSpectrumChoices[] = {
@@ -454,7 +454,7 @@ void spectralFlux(keel::MutArrayRef<Value> outs, const Value &x, const Value &f,
 Value spectralFlux(const Value &x, const Value &f, keel::ArrayRef<Value> opts, keel::Allocator *mr)
 {
     Value out;
-    spectralFlux(keel::MutArrayRef<Value>(&out, 1u), x, f, opts, mr);
+    spectralFlux(x, f, opts, keel::MutArrayRef<Value>(&out, 1u), mr);
     return out;
 }
 

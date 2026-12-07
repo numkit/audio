@@ -32,10 +32,10 @@ using CepstralAudioFn = keel::Error (*)(keel::ArrayRef<keel::f64>,
                                         keel::MutMatRef<keel::f64>,
                                         keel::Allocator *);
 
-void runCepstralPipe(keel::MutArrayRef<Value> outs,
-                     const Value &x,
+void runCepstralPipe(const Value &x,
                      const Value &fsVal,
                      const Value &numCoeffsVal,
+                     keel::MutArrayRef<Value> outs,
                      keel::Allocator *mr,
                      const char *fnName,
                      CepstralAudioFn pipeFn,
@@ -154,29 +154,29 @@ Value cepstralCoefficients(const Value &S, keel::ArrayRef<Value> opts, keel::All
     return out;
 }
 
-void mfcc(keel::MutArrayRef<Value> outs, const Value &x, const Value &fs,
-          const Value &numCoeffs, keel::Allocator *mr)
+void mfcc(const Value &x, const Value &fs, const Value &numCoeffs,
+          keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    runCepstralPipe(outs, x, fs, numCoeffs, mr, "mfcc", &stem::audio::mfcc, false);
+    runCepstralPipe(x, fs, numCoeffs, outs, mr, "mfcc", &stem::audio::mfcc, false);
 }
 
 Value mfcc(const Value &x, const Value &fs, const Value &numCoeffs, keel::Allocator *mr)
 {
     Value out;
-    mfcc(keel::MutArrayRef<Value>(&out, 1u), x, fs, numCoeffs, mr);
+    mfcc(x, fs, numCoeffs, keel::MutArrayRef<Value>(&out, 1u), mr);
     return out;
 }
 
-void gtcc(keel::MutArrayRef<Value> outs, const Value &x, const Value &fs,
-          const Value &numCoeffs, keel::Allocator *mr)
+void gtcc(const Value &x, const Value &fs, const Value &numCoeffs,
+          keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    runCepstralPipe(outs, x, fs, numCoeffs, mr, "gtcc", &stem::audio::gtcc, true);
+    runCepstralPipe(x, fs, numCoeffs, outs, mr, "gtcc", &stem::audio::gtcc, true);
 }
 
 Value gtcc(const Value &x, const Value &fs, const Value &numCoeffs, keel::Allocator *mr)
 {
     Value out;
-    gtcc(keel::MutArrayRef<Value>(&out, 1u), x, fs, numCoeffs, mr);
+    gtcc(x, fs, numCoeffs, keel::MutArrayRef<Value>(&out, 1u), mr);
     return out;
 }
 

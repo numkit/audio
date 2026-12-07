@@ -54,8 +54,8 @@ Value midiInfoStruct(const keel::audiofile::MidiInfo &ki, keel::Allocator *mr)
 
 } // namespace
 
-void audioread(keel::MutArrayRef<Value> outs, const Value &filename, const Value &samplesOrType,
-               const Value &dataType, const FsContext *fs, keel::Allocator *mr)
+void audioread(const Value &filename, const Value &samplesOrType, const Value &dataType,
+               const FsContext *fs, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     if (!filename.isChar() && !filename.isString())
         throw Error("audioread: filename must be a string",
@@ -177,7 +177,7 @@ Value audioread(const Value &filename, const Value &samplesOrType, const Value &
                 const FsContext *fs, keel::Allocator *mr)
 {
     Value out;
-    audioread(keel::MutArrayRef<Value>(&out, 1u), filename, samplesOrType, dataType, fs, mr);
+    audioread(filename, samplesOrType, dataType, fs, keel::MutArrayRef<Value>(&out, 1u), mr);
     return out;
 }
 
@@ -310,7 +310,8 @@ Value audioinfo(const Value &filename, const FsContext *fs, keel::Allocator *mr)
     return s;
 }
 
-void midiread(keel::MutArrayRef<Value> outs, const Value &filename, const FsContext *fs, keel::Allocator *mr)
+void midiread(const Value &filename, const FsContext *fs,
+              keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     const keel::String path = filename.toString();
     auto rp = resolveFs(fs).resolvePath(path.as_ref());
@@ -350,7 +351,7 @@ void midiread(keel::MutArrayRef<Value> outs, const Value &filename, const FsCont
 Value midiread(const Value &filename, const FsContext *fs, keel::Allocator *mr)
 {
     Value out;
-    midiread(keel::MutArrayRef<Value>(&out, 1u), filename, fs, mr);
+    midiread(filename, fs, keel::MutArrayRef<Value>(&out, 1u), mr);
     return out;
 }
 

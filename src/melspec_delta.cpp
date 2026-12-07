@@ -20,8 +20,8 @@
 
 namespace numkit::audio {
 
-void melSpectrogram(keel::MutArrayRef<Value> outs, const Value &x, const Value &fsVal,
-                    const Value &numBandsVal, keel::Allocator *mr)
+void melSpectrogram(const Value &x, const Value &fsVal, const Value &numBandsVal,
+                    keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     const keel::f64 fs = fsVal.toScalar();
     if (!(fs > 0.0) || !keel::is_finite(fs))
@@ -62,12 +62,12 @@ void melSpectrogram(keel::MutArrayRef<Value> outs, const Value &x, const Value &
 Value melSpectrogram(const Value &x, const Value &fs, const Value &numBands, keel::Allocator *mr)
 {
     Value out;
-    melSpectrogram(keel::MutArrayRef<Value>(&out, 1u), x, fs, numBands, mr);
+    melSpectrogram(x, fs, numBands, keel::MutArrayRef<Value>(&out, 1u), mr);
     return out;
 }
 
-void audioDelta(keel::MutArrayRef<Value> outs, const Value &x, const Value &windowLength,
-                const Value &initialCondition, keel::Allocator *mr)
+void audioDelta(const Value &x, const Value &windowLength, const Value &initialCondition,
+                keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     keel::i32 wl = 9;
     argcheck::SlotParser slots("audioDelta", 2u, windowLength, initialCondition);
@@ -140,7 +140,7 @@ void audioDelta(keel::MutArrayRef<Value> outs, const Value &x, const Value &wind
 Value audioDelta(const Value &x, const Value &windowLength, const Value &initialCondition, keel::Allocator *mr)
 {
     Value out;
-    audioDelta(keel::MutArrayRef<Value>(&out, 1u), x, windowLength, initialCondition, mr);
+    audioDelta(x, windowLength, initialCondition, keel::MutArrayRef<Value>(&out, 1u), mr);
     return out;
 }
 
