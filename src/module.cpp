@@ -12,49 +12,49 @@ namespace numkit::audio {
 
 namespace {
 
-using sys::bind;
-using sys::bindMulti;
-using sys::bindMultiFs;
-using sys::bindMultiOpts;
+using sys::entry;
+using sys::entryMulti;
+using sys::entryMultiFs;
+using sys::entryMultiOpts;
 
 constexpr BuiltinEntry kAudioBuiltins[] = {
-    {"hz2mel", &bind<&hz2mel, "hz2mel">},
-    {"mel2hz", &bind<&mel2hz, "mel2hz">},
-    {"hz2bark", &bind<&hz2bark, "hz2bark">},
-    {"bark2hz", &bind<&bark2hz, "bark2hz">},
-    {"hz2erb", &bind<&hz2erb, "hz2erb">},
-    {"erb2hz", &bind<&erb2hz, "erb2hz">},
-    {"phon2sone", &bind<&phon2sone, "phon2sone", 1u>},
-    {"sone2phon", &bind<&sone2phon, "sone2phon", 1u>},
+    entry<"hz2mel",  &hz2mel>(),
+    entry<"mel2hz",  &mel2hz>(),
+    entry<"hz2bark", &hz2bark>(),
+    entry<"bark2hz", &bark2hz>(),
+    entry<"hz2erb",  &hz2erb>(),
+    entry<"erb2hz",  &erb2hz>(),
+    entry<"phon2sone", &phon2sone, 1u>(),
+    entry<"sone2phon", &sone2phon, 1u>(),
 
-    {"spectralCentroid", &bind<&spectralCentroid, "spectralCentroid">},
-    {"spectralSpread", &bind<&spectralSpread, "spectralSpread">},
-    {"spectralRolloffPoint", &bind<&spectralRolloffPoint, "spectralRolloffPoint">},
-    {"spectralDecrease", &bind<&spectralDecrease, "spectralDecrease">},
-    {"spectralSlope", &bind<&spectralSlope, "spectralSlope">},
-    {"spectralFlux", &bindMultiOpts<"spectralFlux", 2u, 2u, &spectralFlux>},
-    {"spectralCrest", &bind<&spectralCrest, "spectralCrest">},
-    {"spectralEntropy", &bind<&spectralEntropy, "spectralEntropy">},
-    {"spectralFlatness", &bind<&spectralFlatness, "spectralFlatness">},
-    {"spectralKurtosis", &bind<&spectralKurtosis, "spectralKurtosis">},
-    {"spectralSkewness", &bind<&spectralSkewness, "spectralSkewness">},
+    entry<"spectralCentroid",     &spectralCentroid>(),
+    entry<"spectralSpread",       &spectralSpread>(),
+    entry<"spectralRolloffPoint", &spectralRolloffPoint>(),
+    entry<"spectralDecrease",     &spectralDecrease>(),
+    entry<"spectralSlope",        &spectralSlope>(),
+    entryMultiOpts<"spectralFlux", 2u, 2u, &spectralFlux>(),
+    entry<"spectralCrest",        &spectralCrest>(),
+    entry<"spectralEntropy",      &spectralEntropy>(),
+    entry<"spectralFlatness",     &spectralFlatness>(),
+    entry<"spectralKurtosis",     &spectralKurtosis>(),
+    entry<"spectralSkewness",     &spectralSkewness>(),
 
-    {"melSpectrogram", &bindMulti<"melSpectrogram", 2u, 3u, 3u, &melSpectrogram>},
-    {"audioDelta", &bindMulti<"audioDelta", 1u, 3u, 2u, &audioDelta>},
+    entryMulti<"melSpectrogram", 2u, 3u, 3u, &melSpectrogram>(),
+    entryMulti<"audioDelta",     1u, 3u, 2u, &audioDelta>(),
 
-    {"cepstralCoefficients", &bind<&cepstralCoefficients, "cepstralCoefficients">},
-    {"mfcc", &bindMulti<"mfcc", 2u, 3u, 3u, &mfcc>},
-    {"gtcc", &bindMulti<"gtcc", 2u, 3u, 3u, &gtcc>},
+    entry<"cepstralCoefficients", &cepstralCoefficients>(),
+    entryMulti<"mfcc", 2u, 3u, 3u, &mfcc>(),
+    entryMulti<"gtcc", 2u, 3u, 3u, &gtcc>(),
 
-    {"pitch", &bind<&pitch, "pitch">},
-    {"harmonicRatio", &bind<&harmonicRatio, "harmonicRatio">},
+    entry<"pitch",         &pitch>(),
+    entry<"harmonicRatio", &harmonicRatio>(),
 
-    {"audioread", &bindMultiFs<"audioread", 1u, 3u, 2u, &audioread>},
-    {"audiowrite", &bind<&audiowrite, "audiowrite">},
-    {"audioinfo", &bind<&audioinfo, "audioinfo">},
-    {"midiread", &bindMultiFs<"midiread", 1u, 1u, 2u, &midiread>},
-    {"midiwrite", &bind<&midiwrite, "midiwrite", 2u>},
-    {"midiinfo", &bind<&midiinfo, "midiinfo">},
+    entryMultiFs<"audioread", 1u, 3u, 2u, &audioread>(),
+    entry<"audiowrite", &audiowrite>(),
+    entry<"audioinfo",  &audioinfo>(),
+    entryMultiFs<"midiread", 1u, 1u, 2u, &midiread>(),
+    entry<"midiwrite", &midiwrite, 2u>(),
+    entry<"midiinfo",  &midiinfo>(),
 };
 
 } // namespace
