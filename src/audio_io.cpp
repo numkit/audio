@@ -119,46 +119,38 @@ void audioread(keel::MutArrayRef<Value> outs, const Value &filename, const Value
         opts.end_frame = (s1 < opts.start_frame) ? opts.start_frame : s1;
     }
     opts.native_sample_type = nativeType;
+    opts.widen_subword_pcm = true;
     opts.read_metadata = false;
     opts.layout = keel::audiofile::ChannelLayout::Planar;
 
     Value yOut;
-    bool promoteI8ToI16 = false;
-    bool promoteI24ToI32 = false;
-    keel::Array<keel::u8> scratchBytes(mr);
-
     auto allocOut = [&](keel::u64 frames, keel::u32 channels,
                         keel::audiofile::SampleFormat sampleType) -> keel::Result<keel::MutByteRef> {
         const keel::usize nf = keel::as<keel::usize>(frames);
         const keel::usize nc = keel::as<keel::usize>(channels);
         switch (sampleType) {
             case keel::audiofile::SampleFormat::F64:
-                yOut = Value::matrix(nf, nc, ValueType::DOUBLE, mr);
+                yOut = Value::matrixUninit(nf, nc, ValueType::DOUBLE, mr);
                 return keel::MutByteRef(reinterpret_cast<keel::u8 *>(yOut.doubleDataMut()),
                                         nf * nc * sizeof(keel::f64));
             case keel::audiofile::SampleFormat::F32:
-                yOut = Value::matrix(nf, nc, ValueType::SINGLE, mr);
+                yOut = Value::matrixUninit(nf, nc, ValueType::SINGLE, mr);
                 return keel::MutByteRef(reinterpret_cast<keel::u8 *>(yOut.singleDataMut()),
                                         nf * nc * sizeof(keel::f32));
             case keel::audiofile::SampleFormat::U8:
-                yOut = Value::matrix(nf, nc, ValueType::UINT8, mr);
+                yOut = Value::matrixUninit(nf, nc, ValueType::UINT8, mr);
                 return keel::MutByteRef(yOut.uint8DataMut(), nf * nc);
             case keel::audiofile::SampleFormat::I16:
-                yOut = Value::matrix(nf, nc, ValueType::INT16, mr);
+                yOut = Value::matrixUninit(nf, nc, ValueType::INT16, mr);
                 return keel::MutByteRef(reinterpret_cast<keel::u8 *>(yOut.int16DataMut()),
                                         nf * nc * sizeof(keel::i16));
             case keel::audiofile::SampleFormat::I32:
-                yOut = Value::matrix(nf, nc, ValueType::INT32, mr);
+                yOut = Value::matrixUninit(nf, nc, ValueType::INT32, mr);
                 return keel::MutByteRef(reinterpret_cast<keel::u8 *>(yOut.int32DataMut()),
                                         nf * nc * sizeof(keel::i32));
             case keel::audiofile::SampleFormat::I24:
-                promoteI24ToI32 = true;
-                scratchBytes.resize(nf * nc * 3u);
-                return scratchBytes.as_mut_ref();
             case keel::audiofile::SampleFormat::I8:
-                promoteI8ToI16 = true;
-                scratchBytes.resize(nf * nc);
-                return scratchBytes.as_mut_ref();
+                break;
         }
         return keel::ErrorCode::InvalidArgument;
     };
@@ -175,22 +167,6 @@ void audioread(keel::MutArrayRef<Value> outs, const Value &filename, const Value
 
     if (frames == 0u) {
         yOut = Value::matrix(0u, channels, ValueType::DOUBLE, mr);
-    } else if (promoteI8ToI16) {
-        yOut = Value::matrix(frames, channels, ValueType::INT16, mr);
-        keel::i16 *dst = yOut.int16DataMut();
-        for (keel::usize i = 0u; i < frames * channels; ++i) {
-            const auto s8 = keel::as<keel::i8>(scratchBytes[i]);
-            dst[i] = keel::as<keel::i16>(keel::as<keel::i32>(s8) << 8);
-        }
-    } else if (promoteI24ToI32) {
-        yOut = Value::matrix(frames, channels, ValueType::INT32, mr);
-        keel::i32 *dst = yOut.int32DataMut();
-        for (keel::usize i = 0u; i < frames * channels; ++i) {
-            const keel::u32 b0 = scratchBytes[i * 3u + 0u];
-            const keel::u32 b1 = scratchBytes[i * 3u + 1u];
-            const keel::u32 b2 = scratchBytes[i * 3u + 2u];
-            dst[i] = keel::as<keel::i32>((b0 << 8u) | (b1 << 16u) | (b2 << 24u));
-        }
     }
 
     if (outs.size() >= 1u) outs[0] = keel::move(yOut);
@@ -214,11 +190,7 @@ void audiowrite(const Value &filename, const Value &y, const Value &sampleRateVa
     if (!y.isNumeric())
         throw Error("audiowrite: audio data must be a numeric matrix",
                     0, 0, "audiowrite", "", "numkit:audiowrite:data");
-    if (!sampleRateVal.isNumeric() || sampleRateVal.isComplex() || sampleRateVal.numel() != 1u)
-        throw Error("audiowrite: sample rate Fs must be a positive real numeric scalar",
-                    0, 0, "audiowrite", "", "numkit:audiowrite:sampleRate");
-
-    const keel::f64 sampleRate = sampleRateVal.elemAsDouble(0u);
+    const keel::f64 sampleRate = argcheck::expectedReal(sampleRateVal, 3, "Fs", "audiowrite");
     if (!keel::is_finite(sampleRate) || !(sampleRate > 0.0))
         throw Error("audiowrite: sample rate Fs must be finite and positive",
                     0, 0, "audiowrite", "", "numkit:audiowrite:sampleRate");
@@ -346,25 +318,23 @@ void midiread(keel::MutArrayRef<Value> outs, const Value &filename, const FsCont
         throw Error(keel::format("midiread: file not found: {}", path),
                     0, 0, "midiread", "", "numkit:midiread:fileNotFound");
 
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto reader = rp.fs->openRead(rp.path);
-    auto res = keel::audiofile::decode_midi(*reader);
+    auto res = keel::audiofile::decode_midi(*reader, scratch.allocator());
     if (!res)
         throw Error("midiread: invalid or unsupported MIDI file",
                     0, 0, "midiread", "", "numkit:midiread:midi");
 
     const auto &notes = res.value();
     const keel::usize n = notes.size();
-    Value mat = Value::matrix(n, 6u, ValueType::DOUBLE, mr);
+    Value mat = (n > 0u)
+        ? Value::matrixUninit(n, 6u, ValueType::DOUBLE, mr)
+        : Value::matrix(0u, 6u, ValueType::DOUBLE, mr);
     if (n > 0u) {
-        keel::f64 *d = mat.doubleDataMut();
-        for (keel::usize i = 0u; i < n; ++i) {
-            d[0u * n + i] = keel::as<keel::f64>(notes[i].track + 1u);
-            d[1u * n + i] = keel::as<keel::f64>(notes[i].channel + 1u);
-            d[2u * n + i] = keel::as<keel::f64>(notes[i].note_number);
-            d[3u * n + i] = keel::as<keel::f64>(notes[i].velocity);
-            d[4u * n + i] = notes[i].start_time_sec;
-            d[5u * n + i] = notes[i].end_time_sec;
-        }
+        (void)keel::audiofile::midi_notes_to_matrix(
+            notes.as_ref(),
+            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(mat.doubleDataMut(), n * 6u), n, 6u),
+            1u);
     }
     if (outs.size() >= 1u) outs[0] = keel::move(mat);
 
@@ -385,70 +355,38 @@ Value midiread(const Value &filename, const FsContext *fs, keel::Allocator *mr)
 }
 
 void midiwrite(const Value &filename, const Value &notesVal, const Value &tpqnArg,
-               const Value &tempoArg, const FsContext *fs, keel::Allocator * /*mr*/)
+               const Value &tempoArg, const FsContext *fs, keel::Allocator *mr)
 {
+    if (!filename.isChar() && !filename.isString())
+        throw Error("midiwrite: filename must be a string",
+                    0, 0, "midiwrite", "", "numkit:midiwrite:type");
     const keel::String path = filename.toString();
 
     keel::u16 tpqn = 480u;
     keel::f64 tempo = 120.0;
-    if (!tpqnArg.isEmpty()) {
-        if (!tpqnArg.isNumeric() || tpqnArg.isComplex() || tpqnArg.numel() != 1u)
-            throw Error("midiwrite: ticks per quarter note must be a positive real numeric scalar",
-                        0, 0, "midiwrite", "", "numkit:midiwrite:tpqn");
-        const keel::f64 tpqnVal = tpqnArg.elemAsDouble(0u);
-        if (!keel::is_finite(tpqnVal) || !keel::is_integer(tpqnVal) || tpqnVal < 1.0 || tpqnVal > 65535.0)
-            throw Error("midiwrite: ticks per quarter note must be an integer in [1, 65535]",
-                        0, 0, "midiwrite", "", "numkit:midiwrite:tpqn");
-        tpqn = keel::as<keel::u16>(tpqnVal);
-    }
-    if (!tempoArg.isEmpty()) {
-        if (!tempoArg.isNumeric() || tempoArg.isComplex() || tempoArg.numel() != 1u)
-            throw Error("midiwrite: tempo must be a positive real numeric scalar",
-                        0, 0, "midiwrite", "", "numkit:midiwrite:tempo");
-        const keel::f64 tempoVal = tempoArg.elemAsDouble(0u);
-        if (!keel::is_finite(tempoVal) || !(tempoVal > 0.0))
-            throw Error("midiwrite: tempo must be finite and positive",
-                        0, 0, "midiwrite", "", "numkit:midiwrite:tempo");
-        tempo = tempoVal;
-    }
+    argcheck::SlotParser slots("midiwrite", 3u, tpqnArg, tempoArg);
+    slots.optionalSize(tpqn, "tpqn", 1.0, 65535.0, "tpqn", /*allowEmpty=*/true);
+    slots.optionalReal(tempo, "tempo", 0.0, keel::Limits<keel::f64>::infinity(),
+                       /*minInc=*/false, /*maxInc=*/false, "tempo", /*allowEmpty=*/true);
+    slots.expectEnd();
+
+    if (!notesVal.isNumeric() || notesVal.isComplex())
+        throw Error("midiwrite: notes must be a real numeric matrix [Track, Channel, Note, Velocity, Start, End]",
+                    0, 0, "midiwrite", "", "numkit:midiwrite:type");
 
     const auto &d = notesVal.dims();
     const keel::usize numNotes = d.rows();
-    if (numNotes == 0u || d.cols() < 5u)
+    if (numNotes == 0u || d.cols() < 5u || d.ndim() > 2)
         throw Error("midiwrite: note matrix must be N x 6 [Track, Channel, Note, Velocity, Start, End]",
                     0, 0, "midiwrite", "", "numkit:midiwrite:dims");
 
-    keel::Array<keel::audiofile::MidiNote> notes(numNotes);
-    for (keel::usize i = 0u; i < numNotes; ++i) {
-        const keel::i32 trk = (d.cols() >= 1u)
-            ? keel::max(0, keel::as<keel::i32>(notesVal.elemAsDouble(0u * numNotes + i)) - 1) : 0;
-        const keel::i32 ch = (d.cols() >= 2u)
-            ? keel::clamp(keel::as<keel::i32>(notesVal.elemAsDouble(1u * numNotes + i)) - 1, 0, 15) : 0;
-        const keel::i32 noteNum = (d.cols() >= 3u)
-            ? keel::clamp(keel::as<keel::i32>(notesVal.elemAsDouble(2u * numNotes + i)), 0, 127) : 60;
-        const keel::i32 vel = (d.cols() >= 4u)
-            ? keel::clamp(keel::as<keel::i32>(notesVal.elemAsDouble(3u * numNotes + i)), 0, 127) : 64;
-        const keel::f64 startSec = (d.cols() >= 5u)
-            ? keel::max(0.0, notesVal.elemAsDouble(4u * numNotes + i)) : 0.0;
-        const keel::f64 endSec = (d.cols() >= 6u)
-            ? keel::max(startSec, notesVal.elemAsDouble(5u * numNotes + i)) : (startSec + 0.5);
-
-        keel::audiofile::MidiNote kn;
-        kn.track = keel::as<keel::u16>(trk);
-        kn.channel = keel::as<keel::u8>(ch);
-        kn.note_number = keel::as<keel::u8>(noteNum);
-        kn.velocity = keel::as<keel::u8>(vel);
-        kn.start_time_sec = startSec;
-        kn.end_time_sec = endSec;
-        kn.duration_sec = endSec - startSec;
-        notes[i] = kn;
-    }
-
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
     keel::audiofile::MidiEncodeOptions opts;
     opts.ticks_per_quarter_note = tpqn;
     opts.tempo_bpm = tempo;
 
-    auto res = keel::audiofile::encode_midi(notes.as_ref(), opts);
+    auto res = keel::audiofile::encode_midi_matrix(
+        notesVal.viewMatDouble(scratch), opts, 1u, scratch.allocator());
     if (!res)
         throw Error("midiwrite: failed to encode MIDI notes",
                     0, 0, "midiwrite", "", "numkit:midiwrite:encode");

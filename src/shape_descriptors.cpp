@@ -11,6 +11,7 @@
 #include <keel/ref.h>
 #include <keel/string.h>
 #include <keel/utf8.h>
+#include <keel/vmath.h>
 
 #include <stem/audio.h>
 
@@ -119,11 +120,9 @@ InputData prepareInput(keel::Allocator *mr,
 
     keel::ArenaTemp xScratch = keel::get_scratch(mr);
     const auto xv = x.viewDouble(xScratch);
-    for (keel::usize i = 0u; i < xv.size(); ++i) {
-        if (!keel::is_finite(xv[i]))
-            throw Error(keel::format("{}: input 1 (x) must be finite.", fn),
-                        0, 0, fn, "", keel::format("numkit:{}:expectedFinite", fn));
-    }
+    if (!keel::vmath::all_finite(xv))
+        throw Error(keel::format("{}: input 1 (x) must be finite.", fn),
+                    0, 0, fn, "", keel::format("numkit:{}:expectedFinite", fn));
 
     const keel::f64 fs = f.elemAsDouble(0u);
     const keel::usize xLen = x.dims().rows();
@@ -165,11 +164,9 @@ InputData prepareInput(keel::Allocator *mr,
         const keel::usize wn = W.numel();
         keel::ArenaTemp wScratch = keel::get_scratch(mr);
         const auto wv = W.viewDouble(wScratch);
-        for (keel::usize i = 0u; i < wn; ++i) {
-            if (!keel::is_finite(wv[i]))
-                throw Error(keel::format("{}: input Window must be finite.", fn),
-                            0, 0, fn, "", keel::format("numkit:{}:expectedFinite", fn));
-        }
+        if (!keel::vmath::all_finite(wv))
+            throw Error(keel::format("{}: input Window must be finite.", fn),
+                        0, 0, fn, "", keel::format("numkit:{}:expectedFinite", fn));
         if (wn <= 2u || wn > xLen)
             throw Error(keel::format("{}: numel(Window) must be greater than 2 and at most the signal length {} (got {}).",
                                      fn, xLen, wn),

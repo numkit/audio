@@ -29,11 +29,8 @@ void melSpectrogram(keel::MutArrayRef<Value> outs, const Value &x, const Value &
                     0, 0, "melSpectrogram", "", "numkit:melSpectrogram:expectedPositive");
 
     keel::i32 numBands = 32;
-    if (!numBandsVal.isUnset()) {
-        numBands = argcheck::expectedPositiveInteger(
-            argcheck::expectedReal(numBandsVal, 3, "numBands", "melSpectrogram"),
-            3, "numBands", "melSpectrogram");
-    }
+    argcheck::SlotParser slots("melSpectrogram", 3u, numBandsVal);
+    slots.optionalInt(numBands, "numBands", 1.0, {}, /*allowEmpty=*/false);
 
     const keel::usize n = x.numel();
     const keel::usize winLen = keel::as<keel::usize>(keel::round(fs * 0.03));
@@ -73,15 +70,13 @@ void audioDelta(keel::MutArrayRef<Value> outs, const Value &x, const Value &wind
                 const Value &initialCondition, keel::Allocator *mr)
 {
     keel::i32 wl = 9;
-    if (!windowLength.isUnset()) {
-        wl = argcheck::expectedPositiveInteger(
-            argcheck::expectedReal(windowLength, 2, "windowLength", "audioDelta"),
-            2, "windowLength", "audioDelta");
-    }
-    if (wl < 3 || (wl % 2) == 0)
+    argcheck::SlotParser slots("audioDelta", 2u, windowLength, initialCondition);
+    slots.optionalInt(wl, "windowLength", 3.0, "BadWin", /*allowEmpty=*/false);
+    if ((wl % 2) == 0)
         throw Error(keel::format("audioDelta: windowLength must be an odd integer "
                                  "greater than 1 (got {}).", wl),
                     0, 0, "audioDelta", "", "numkit:audioDelta:BadWin");
+    const Value *ic = slots.consumeIfPresent(/*treatEmptyAsOmitted=*/true);
 
     if (x.type() == ValueType::COMPLEX)
         throw Error("audioDelta: input 1 (x) must be real.",
@@ -106,7 +101,6 @@ void audioDelta(keel::MutArrayRef<Value> outs, const Value &x, const Value &wind
         return;
     }
 
-    const Value *ic = (!initialCondition.isEmpty()) ? &initialCondition : nullptr;
     if (ic) {
         const bool singleState = (ic->numel() == stateLen);
         if (!singleState && (ic->dims().dim(0) != stateLen || ic->numel() != stateLen * cols))

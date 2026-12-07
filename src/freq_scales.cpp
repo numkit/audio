@@ -12,6 +12,7 @@
 #include <stem/audio.h>
 
 #include <numkit/audio.hpp>
+#include <numkit/value/argcheck.hpp>
 #include <numkit/value/value.hpp>
 
 namespace numkit::audio {
@@ -32,19 +33,18 @@ Value applyScaleBatch(const Value &x, keel::Allocator *mr, ScaleBatchFn fn)
     return out;
 }
 
-bool isIso532_2(const Value &v)
+Value applyLoudnessBatch(const Value &x, const Value &standard, const char *fnName,
+                         keel::Allocator *mr, LoudnessBatchFn fn)
 {
-    if (v.type() == ValueType::CHAR || v.type() == ValueType::STRING) {
-        keel::String lower = v.toString();
-        lower.to_ascii_lower_in_place();
-        return lower == "iso 532-2";
-    }
-    return false;
-}
+    static constexpr argcheck::EnumChoice<bool> kIsoChoices[] = {
+        {"ISO 532-1", false},
+        {"ISO 532-2", true},
+    };
+    bool iso532_2 = false;
+    argcheck::SlotParser slots(fnName, 2u, standard);
+    slots.consumeTrailingEnum(iso532_2, kIsoChoices, "standard");
+    slots.expectEnd();
 
-Value applyLoudnessBatch(const Value &x, const Value &standard, keel::Allocator *mr, LoudnessBatchFn fn)
-{
-    const bool iso532_2 = !standard.isUnset() && isIso532_2(standard);
     const keel::usize n = x.numel();
     Value out = Value::forDims(x.dims(), ValueType::DOUBLE, mr);
     if (n > 0u) {
@@ -89,12 +89,12 @@ Value erb2hz(const Value &erb, keel::Allocator *mr)
 
 Value phon2sone(const Value &phon, const Value &standard, keel::Allocator *mr)
 {
-    return applyLoudnessBatch(phon, standard, mr, &stem::audio::phon_to_sone);
+    return applyLoudnessBatch(phon, standard, "phon2sone", mr, &stem::audio::phon_to_sone);
 }
 
 Value sone2phon(const Value &sone, const Value &standard, keel::Allocator *mr)
 {
-    return applyLoudnessBatch(sone, standard, mr, &stem::audio::sone_to_phon);
+    return applyLoudnessBatch(sone, standard, "sone2phon", mr, &stem::audio::sone_to_phon);
 }
 
 } // namespace numkit::audio

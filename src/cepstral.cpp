@@ -47,15 +47,8 @@ void runCepstralPipe(keel::MutArrayRef<Value> outs,
                     0, 0, fnName, "", keel::format("numkit:{}:expectedPositive", fnName));
 
     keel::i32 nc = 13;
-    if (!numCoeffsVal.isUnset()) {
-        nc = argcheck::expectedPositiveInteger(
-            argcheck::expectedReal(numCoeffsVal, 3, "numCoeffs", fnName),
-            3, "numCoeffs", fnName);
-    }
-    if (nc <= 1)
-        throw Error(keel::format("{}: NumCoeffs must be an integer greater than 1 (got {}).",
-                                 fnName, nc),
-                    0, 0, fnName, "", keel::format("numkit:{}:BadN", fnName));
+    argcheck::SlotParser slots(fnName, 3u, numCoeffsVal);
+    slots.optionalInt(nc, "numCoeffs", 2.0, "BadN", /*allowEmpty=*/false);
 
     const keel::usize n = x.numel();
     const keel::usize numFrames = stem::audio::audio_frame_count(n, fs, 0.03, 0.02);
