@@ -5,7 +5,7 @@
  * Supports both:
  *   1. Pre-resolved O(1) dispatch (`numkit_audio_resolve` + `numkit_audio_invoke`)
  *      with zero string hashing on the hot path.
- *   2. Dynamic name/method dispatch (`numkit_audio_call`) for MATLAB overloads,
+ *   2. Dynamic name/method dispatch (`numkit_audio_call`) for dynamic overloads,
  *      Name-Value pairs, and toolbox object methods.
  */
 #ifndef NUMKIT_AUDIO_C_API_H
@@ -17,19 +17,21 @@
 extern "C" {
 #endif
 
-#if defined(_WIN32) || defined(__CYGWIN__)
-#  if defined(NUMKIT_PLUGIN_BUILD)
-#    define NUMKIT_AUDIO_API __declspec(dllexport)
-#  elif defined(NUMKIT_AUDIO_STATIC)
-#    define NUMKIT_AUDIO_API
+#ifndef NUMKIT_AUDIO_API
+#  if defined(_WIN32) || defined(__CYGWIN__)
+#    if defined(NUMKIT_PLUGIN_BUILD)
+#      define NUMKIT_AUDIO_API __declspec(dllexport)
+#    elif defined(NUMKIT_AUDIO_STATIC)
+#      define NUMKIT_AUDIO_API
+#    else
+#      define NUMKIT_AUDIO_API __declspec(dllimport)
+#    endif
 #  else
-#    define NUMKIT_AUDIO_API __declspec(dllimport)
-#  endif
-#else
-#  if defined(__GNUC__) && __GNUC__ >= 4
-#    define NUMKIT_AUDIO_API __attribute__((visibility("default")))
-#  else
-#    define NUMKIT_AUDIO_API
+#    if defined(__GNUC__) && __GNUC__ >= 4
+#      define NUMKIT_AUDIO_API __attribute__((visibility("default")))
+#    else
+#      define NUMKIT_AUDIO_API
+#    endif
 #  endif
 #endif
 
@@ -42,7 +44,7 @@ NUMKIT_AUDIO_API numkit_audio_ctx *numkit_audio_ctx_create(numkit_error *err);
 /* Destroy `audio` toolbox context and release its resources. */
 NUMKIT_AUDIO_API void numkit_audio_ctx_destroy(numkit_audio_ctx *ctx);
 
-/* Seed the `audio` context's random number stream (MATLAB `rng(seed)` semantics). */
+/* Seed the `audio` context's random number stream (`rng(seed)` semantics). */
 NUMKIT_AUDIO_API void numkit_audio_seed_rng(numkit_audio_ctx *ctx, uint64_t seed);
 
 /* Return 1 if function `name` is registered in `audio`, 0 otherwise. */

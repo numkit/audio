@@ -5,8 +5,8 @@
 #include <keel/memory.h>
 #include <keel/core.h>
 #include <keel/ref.h>
+#include <numkit/audio.hpp>
 #include <numkit/audio/c_api.h>
-#include <numkit/audio/library.hpp>
 #include <numkit/ops/rng_context.hpp>
 #include <numkit/sys/lite_context.hpp>
 #include <numkit/value/c_api_bridge.hpp>
@@ -19,7 +19,7 @@ struct numkit_audio_ctx_s {
 
     numkit_audio_ctx_s() : ctx(&rng)
     {
-        numkit::AudioLibrary::install(ctx);
+        numkit::audio::install(ctx);
     }
 };
 
@@ -145,13 +145,12 @@ int numkit_audio_register_fn(numkit_audio_ctx *ctx,
         return 1;
     }
     try {
-        auto cb = [fn, user_data](keel::ArrayRef<numkit::Value> args,
-                                  keel::usize nargout,
-                                  keel::MutArrayRef<numkit::Value> outs,
-                                  numkit::CallContext & /*c*/) {
-            numkit::c_abi::invokeHostCallback(fn, user_data, args, nargout, outs);
-        };
-        ctx->ctx.registerFunction(kToolboxNs, name, keel::move(cb));
+        ctx->ctx.registerHostCallback(
+            kToolboxNs,
+            name,
+            &numkit::c_abi::hostCallbackTrampoline<numkit::CallContext>,
+            reinterpret_cast<numkit::OpaqueFnPtr>(fn),
+            user_data);
         return 0;
     } catch (const std::exception &ex) {
         numkit::c_abi::setError(err, 1, ex.what());

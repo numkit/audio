@@ -1,17 +1,16 @@
-// toolboxes/audio/tests/flac_codec_test.cpp
+// modules/audio/tests/flac_codec_test.cpp
 #include <keel/core.h>
-#include <keel/io.h>
 #include <gtest/gtest.h>
-#include <numkit/audio/io/audio_io.hpp>
+#include <numkit/core/standard_engine.hpp>
 #include <cmath>
 #include <vector>
 
+#include "test_vfs.hpp"
+
 using namespace numkit;
-using namespace numkit::audio;
 
 namespace {
 
-// Helper to write bits to MSB-first buffer
 class BitWriter {
 public:
     void writeBits(keel::u32 val, unsigned n) {
@@ -47,7 +46,6 @@ private:
     unsigned bitsCount_ = 0;
 };
 
-// RFC 9639 FLAC CRC-8 (polynomial 0x07, init 0).
 keel::u8 flacCrc8(const keel::u8 *buf, keel::usize len)
 {
     keel::u8 crc = 0;
@@ -61,7 +59,6 @@ keel::u8 flacCrc8(const keel::u8 *buf, keel::usize len)
     return crc;
 }
 
-// RFC 9639 FLAC CRC-16 (polynomial 0x8005, init 0).
 keel::u16 flacCrc16(const keel::u8 *buf, keel::usize len)
 {
     keel::u16 crc = 0;
@@ -75,56 +72,49 @@ keel::u16 flacCrc16(const keel::u8 *buf, keel::usize len)
     return crc;
 }
 
-// Construct a minimal valid 16-bit stereo FLAC stream with Verbatim subframe
 std::vector<keel::u8> makeSyntheticFlac(keel::u32 blockSize, keel::u32 sampleRate,
-                                       const std::vector<keel::i16> &left,
-                                       const std::vector<keel::i16> &right)
+                                        const std::vector<keel::i16> &left,
+                                        const std::vector<keel::i16> &right)
 {
     BitWriter bw;
-    // Magic 'fLaC'
     bw.writeBits('f', 8); bw.writeBits('L', 8); bw.writeBits('a', 8); bw.writeBits('C', 8);
 
-    // Metadata block 0 (STREAMINFO, last=1, len=34)
-    bw.writeBits(0x80, 8); // isLast=1, type=0
-    bw.writeBits(0, 8); bw.writeBits(0, 8); bw.writeBits(34, 8); // length 34
+    bw.writeBits(0x80, 8);
+    bw.writeBits(0, 8); bw.writeBits(0, 8); bw.writeBits(34, 8);
 
-    bw.writeBits(blockSize, 16);  // min block
-    bw.writeBits(blockSize, 16);  // max block
-    bw.writeBits(0, 24);          // min frame
-    bw.writeBits(0, 24);          // max frame
-    bw.writeBits(sampleRate, 20); // sample rate
-    bw.writeBits(1, 3);           // channels - 1 = 1 (2 channels)
-    bw.writeBits(15, 5);          // bps - 1 = 15 (16 bps)
-    bw.writeBits(0, 4);           // total samples (high 4)
-    bw.writeBits(blockSize, 32);  // total samples (low 32)
-    for (int i = 0; i < 16; ++i) bw.writeBits(0, 8); // MD5
+    bw.writeBits(blockSize, 16);
+    bw.writeBits(blockSize, 16);
+    bw.writeBits(0, 24);
+    bw.writeBits(0, 24);
+    bw.writeBits(sampleRate, 20);
+    bw.writeBits(1, 3);
+    bw.writeBits(15, 5);
+    bw.writeBits(0, 4);
+    bw.writeBits(blockSize, 32);
+    for (int i = 0; i < 16; ++i) bw.writeBits(0, 8);
 
-    // Frame Header
     const keel::usize frameStart = bw.data().size();
-    bw.writeBits(0x3FFE, 14); // Sync
-    bw.writeBits(0, 1);       // reserved
-    bw.writeBits(0, 1);       // fixed block size
-    // Block size code: 0010 = 576 if 576, or code 7 for custom
-    bw.writeBits(7, 4);       // get 16-bit blocksize at end of header
-    bw.writeBits(9, 4);       // 44100 Hz
-    bw.writeBits(1, 4);       // Left, Right independent
-    bw.writeBits(4, 3);       // 16-bit
-    bw.writeBits(0, 1);       // reserved
-    bw.writeUtf8(0);          // frame number 0
-    bw.writeBits(blockSize - 1, 16); // custom block size
+    bw.writeBits(0x3FFE, 14);
+    bw.writeBits(0, 1);
+    bw.writeBits(0, 1);
+    bw.writeBits(7, 4);
+    bw.writeBits(9, 4);
+    bw.writeBits(1, 4);
+    bw.writeBits(4, 3);
+    bw.writeBits(0, 1);
+    bw.writeUtf8(0);
+    bw.writeBits(blockSize - 1, 16);
     const keel::u8 hdrCrc = flacCrc8(bw.data().data() + frameStart,
                                      bw.data().size() - frameStart);
-    bw.writeBits(hdrCrc, 8);  // CRC-8
+    bw.writeBits(hdrCrc, 8);
 
-    // Subframe 0 (Left): Verbatim
-    bw.writeBits(0, 1);       // zero
-    bw.writeBits(1, 6);       // Verbatim (000001)
-    bw.writeBits(0, 1);       // wasted bits = 0
+    bw.writeBits(0, 1);
+    bw.writeBits(1, 6);
+    bw.writeBits(0, 1);
     for (keel::usize i = 0; i < blockSize; ++i) {
         bw.writeBits(static_cast<keel::u16>(left[i]), 16);
     }
 
-    // Subframe 1 (Right): Verbatim
     bw.writeBits(0, 1);
     bw.writeBits(1, 6);
     bw.writeBits(0, 1);
@@ -135,12 +125,12 @@ std::vector<keel::u8> makeSyntheticFlac(keel::u32 blockSize, keel::u32 sampleRat
     bw.alignToByte();
     const keel::u16 frameCrc = flacCrc16(bw.data().data() + frameStart,
                                          bw.data().size() - frameStart);
-    bw.writeBits(frameCrc, 16); // CRC-16 footer
+    bw.writeBits(frameCrc, 16);
 
     return bw.data();
 }
 
-} // anonymous
+} // namespace
 
 TEST(FlacCodecTest, SyntheticStreamDecode) {
     const keel::u32 N = 128;
@@ -153,21 +143,24 @@ TEST(FlacCodecTest, SyntheticStreamDecode) {
     auto flacBytes = makeSyntheticFlac(N, 44100, left, right);
     EXPECT_GT(flacBytes.size(), 42u);
 
-    keel::MemoryReader reader(keel::ByteRef(flacBytes.data(), flacBytes.size()));
+    StandardEngine engine;
+    auto fs = keel::make_unique<audio_test::MemoryAudioFS>();
+    fs->setFile("synthetic.flac", flacBytes.data(), flacBytes.size());
+    engine.registerVirtualFS(keel::move(fs));
 
-    AudioInfo info = audioinfo(reader);
-    EXPECT_EQ(info.format, "flac");
-    EXPECT_EQ(info.numChannels, 2u);
-    EXPECT_DOUBLE_EQ(info.sampleRate, 44100.0);
-    EXPECT_EQ(info.bitsPerSample, 16u);
-    EXPECT_EQ(info.totalSamples, N);
+    engine.eval("info = audioinfo('memfs:synthetic.flac');");
+    EXPECT_DOUBLE_EQ(engine.eval("info.NumChannels").toScalar(), 2.0);
+    EXPECT_DOUBLE_EQ(engine.eval("info.SampleRate").toScalar(), 44100.0);
+    EXPECT_DOUBLE_EQ(engine.eval("info.BitsPerSample").toScalar(), 16.0);
+    EXPECT_DOUBLE_EQ(engine.eval("info.TotalSamples").toScalar(), static_cast<double>(N));
 
-    AudioData data = audioread(reader);
-    EXPECT_EQ(data.numChannels, 2u);
-    EXPECT_DOUBLE_EQ(data.sampleRate, 44100.0);
-    EXPECT_EQ(data.totalSamples, N);
+    engine.eval("[data, fs_out] = audioread('memfs:synthetic.flac');");
+    EXPECT_DOUBLE_EQ(engine.eval("fs_out").toScalar(), 44100.0);
+    Value data = engine.eval("data");
+    EXPECT_EQ(data.dims().rows(), N);
+    EXPECT_EQ(data.dims().cols(), 2u);
 
-    const double *y = data.y.doubleData();
+    const double *y = data.doubleData();
     for (keel::u32 i = 0; i < N; ++i) {
         EXPECT_NEAR(y[0 * N + i], static_cast<double>(left[i]) / 32768.0, 0.0001);
         EXPECT_NEAR(y[1 * N + i], static_cast<double>(right[i]) / 32768.0, 0.0001);

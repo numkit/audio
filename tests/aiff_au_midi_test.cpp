@@ -1,14 +1,26 @@
 // modules/audio/tests/aiff_au_midi_test.cpp
 #include <keel/core.h>
-#include <keel/io.h>
 #include <keel/math.h>
 #include <gtest/gtest.h>
-#include <numkit/audio/io/audio_io.hpp>
+#include <numkit/core/standard_engine.hpp>
+
+#include "test_vfs.hpp"
 
 using namespace numkit;
-using namespace numkit::audio;
 
-TEST(AiffCodecTest, Pcm16And24RoundTrip) {
+class AiffAuMidiCodecTest : public ::testing::Test {
+protected:
+    void SetUp() override {
+        auto fs = keel::make_unique<audio_test::MemoryAudioFS>();
+        fs_ = fs.get();
+        engine_.registerVirtualFS(keel::move(fs));
+    }
+
+    StandardEngine engine_;
+    audio_test::MemoryAudioFS *fs_{nullptr};
+};
+
+TEST_F(AiffAuMidiCodecTest, AiffPcm16And24RoundTrip) {
     const keel::usize N = 400;
     const double Fs = 48000.0;
 
@@ -18,32 +30,32 @@ TEST(AiffCodecTest, Pcm16And24RoundTrip) {
         p[0 * N + i] = 0.7 * keel::sin(2.0 * 3.1415926535 * 300.0 * i / Fs);
         p[1 * N + i] = 0.4 * keel::sin(2.0 * 3.1415926535 * 600.0 * i / Fs);
     }
+    engine_.setVariable("y", y);
+    engine_.eval("audiowrite('memfs:test.aiff', y, 48000, 'BitsPerSample', 16, "
+                 "'Title', 'Apple Sound', 'Artist', 'Cupertino', 'Comment', 'Stereo AIFF');");
 
-    auto bytes = audiowriteToBytes(y, Fs, "aiff", 16, "Apple Sound", "Cupertino", "Stereo AIFF");
-    keel::MemoryReader reader(bytes.as_ref());
+    engine_.eval("info = audioinfo('memfs:test.aiff');");
+    EXPECT_DOUBLE_EQ(engine_.eval("info.NumChannels").toScalar(), 2.0);
+    EXPECT_NEAR(engine_.eval("info.SampleRate").toScalar(), 48000.0, 0.1);
+    EXPECT_DOUBLE_EQ(engine_.eval("info.BitsPerSample").toScalar(), 16.0);
+    EXPECT_DOUBLE_EQ(engine_.eval("info.TotalSamples").toScalar(), static_cast<double>(N));
+    EXPECT_EQ(engine_.eval("info.Title").toString(), "Apple Sound");
+    EXPECT_EQ(engine_.eval("info.Artist").toString(), "Cupertino");
 
-    AudioInfo info = audioinfo(reader);
-    EXPECT_EQ(info.format, "aiff");
-    EXPECT_EQ(info.numChannels, 2u);
-    EXPECT_NEAR(info.sampleRate, 48000.0, 0.1);
-    EXPECT_EQ(info.bitsPerSample, 16u);
-    EXPECT_EQ(info.totalSamples, N);
-    EXPECT_EQ(info.title, "Apple Sound");
-    EXPECT_EQ(info.artist, "Cupertino");
+    engine_.eval("[dec, fs_out] = audioread('memfs:test.aiff');");
+    EXPECT_NEAR(engine_.eval("fs_out").toScalar(), 48000.0, 0.1);
+    Value decoded = engine_.eval("dec");
+    EXPECT_EQ(decoded.dims().rows(), N);
+    EXPECT_EQ(decoded.dims().cols(), 2u);
 
-    AudioData decoded = audioread(reader);
-    EXPECT_EQ(decoded.numChannels, 2u);
-    EXPECT_NEAR(decoded.sampleRate, 48000.0, 0.1);
-    EXPECT_EQ(decoded.totalSamples, N);
-
-    const double *dec = decoded.y.doubleData();
+    const double *dec = decoded.doubleData();
     for (keel::usize i = 0; i < N; ++i) {
         EXPECT_NEAR(dec[0 * N + i], p[0 * N + i], 0.001);
         EXPECT_NEAR(dec[1 * N + i], p[1 * N + i], 0.001);
     }
 }
 
-TEST(AuCodecTest, LinearPcmRoundTrip) {
+TEST_F(AiffAuMidiCodecTest, AuLinearPcmRoundTrip) {
     const keel::usize N = 300;
     const double Fs = 16000.0;
 
@@ -52,28 +64,25 @@ TEST(AuCodecTest, LinearPcmRoundTrip) {
     for (keel::usize i = 0; i < N; ++i) {
         p[i] = 0.6 * keel::sin(2.0 * 3.1415926535 * 1000.0 * i / Fs);
     }
+    engine_.setVariable("y", y);
+    engine_.eval("audiowrite('memfs:test.au', y, 16000, 'BitsPerSample', 16, 'Comment', 'Sun Microsystems Audio');");
 
-    auto bytes = audiowriteToBytes(y, Fs, "au", 16, "", "", "Sun Microsystems Audio");
-    keel::MemoryReader reader(bytes.as_ref());
+    engine_.eval("info = audioinfo('memfs:test.au');");
+    EXPECT_DOUBLE_EQ(engine_.eval("info.NumChannels").toScalar(), 1.0);
+    EXPECT_DOUBLE_EQ(engine_.eval("info.SampleRate").toScalar(), 16000.0);
+    EXPECT_DOUBLE_EQ(engine_.eval("info.BitsPerSample").toScalar(), 16.0);
+    EXPECT_DOUBLE_EQ(engine_.eval("info.TotalSamples").toScalar(), static_cast<double>(N));
 
-    AudioInfo info = audioinfo(reader);
-    EXPECT_EQ(info.format, "au");
-    EXPECT_EQ(info.numChannels, 1u);
-    EXPECT_DOUBLE_EQ(info.sampleRate, 16000.0);
-    EXPECT_EQ(info.bitsPerSample, 16u);
-    EXPECT_EQ(info.totalSamples, N);
-
-    AudioData decoded = audioread(reader);
-    EXPECT_EQ(decoded.numChannels, 1u);
-    EXPECT_DOUBLE_EQ(decoded.sampleRate, 16000.0);
-
-    const double *dec = decoded.y.doubleData();
+    engine_.eval("[dec, fs_out] = audioread('memfs:test.au');");
+    EXPECT_DOUBLE_EQ(engine_.eval("fs_out").toScalar(), 16000.0);
+    Value decoded = engine_.eval("dec");
+    const double *dec = decoded.doubleData();
     for (keel::usize i = 0; i < N; ++i) {
         EXPECT_NEAR(dec[i], p[i], 0.001);
     }
 }
 
-TEST(MidiCodecTest, NoteMatrixRoundTrip) {
+TEST_F(AiffAuMidiCodecTest, MidiNoteMatrixRoundTrip) {
     Value notes = Value::matrix(3, 6, ValueType::DOUBLE);
     double *p = notes.doubleDataMut();
     const keel::usize N = 3;
@@ -85,16 +94,16 @@ TEST(MidiCodecTest, NoteMatrixRoundTrip) {
     p[4 * N + 0] = 0.0; p[4 * N + 1] = 0.5; p[4 * N + 2] = 1.0;
     p[5 * N + 0] = 0.5; p[5 * N + 1] = 1.0; p[5 * N + 2] = 1.5;
 
-    auto midiBytes = midiwriteToBytes(notes, 480, 120.0);
-    keel::MemoryReader reader(midiBytes.as_ref());
+    engine_.setVariable("notes", notes);
+    engine_.eval("midiwrite('memfs:test.mid', notes, 480, 120.0);");
 
-    MidiInfo info = midiinfo(reader);
-    EXPECT_EQ(info.numTracks, 1u);
-    EXPECT_EQ(info.ticksPerQuarterNote, 480u);
-    EXPECT_DOUBLE_EQ(info.initialTempoBpm, 120.0);
-    EXPECT_EQ(info.totalNotes, 3u);
+    engine_.eval("minfo = midiinfo('memfs:test.mid');");
+    EXPECT_DOUBLE_EQ(engine_.eval("minfo.NumTracks").toScalar(), 1.0);
+    EXPECT_DOUBLE_EQ(engine_.eval("minfo.TicksPerQuarterNote").toScalar(), 480.0);
+    EXPECT_DOUBLE_EQ(engine_.eval("minfo.InitialTempoBpm").toScalar(), 120.0);
+    EXPECT_DOUBLE_EQ(engine_.eval("minfo.TotalNotes").toScalar(), 3.0);
 
-    Value readNotes = midiread(reader);
+    Value readNotes = engine_.eval("midiread('memfs:test.mid')");
     EXPECT_EQ(readNotes.dims().rows(), 3u);
     EXPECT_EQ(readNotes.dims().cols(), 6u);
 

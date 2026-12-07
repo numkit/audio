@@ -2,8 +2,6 @@
 // Regression guard for Audio Cycle E (FINAL): pitch + harmonicRatio.
 
 #include <numkit/core/standard_engine.hpp>
-#include <numkit/audio/features/pitch_harmonics.hpp>
-#include <numkit/audio/spectral/shape_descriptors.hpp>
 #include <numkit/value/error.hpp>
 #include <gtest/gtest.h>
 
@@ -208,15 +206,15 @@ TEST_F(PitchHarmonicsTest, PitchAllMethodsHarmonic150Hz)
     EXPECT_NEAR(evalScalar("mean(pitch(x, fs, 'Method', 'SRH'))"), 150.0, 10.0);
 }
 
-TEST_F(PitchHarmonicsTest, DirectCppArgcheckRejectsBadInputs)
+TEST_F(PitchHarmonicsTest, ArgcheckRejectsBadInputsViaEngine)
 {
-    Value x = eval("sin(2*pi*220*t)");
-    EXPECT_THROW(audio::pitch(x, 16000.0, 400.0, 50.0), Error);
-    EXPECT_THROW(audio::pitchCEP(x, 16000.0, 400.0, 50.0), Error);
-    EXPECT_THROW(audio::pitchPEF(x, 16000.0, 400.0, 50.0), Error);
-    EXPECT_THROW(audio::pitchLHS(x, 16000.0, 400.0, 50.0), Error);
-    EXPECT_THROW(audio::pitchSRH(x, 16000.0, 400.0, 50.0), Error);
-    EXPECT_THROW(audio::pitch(x, -16000.0, 50.0, 400.0), Error);
-    EXPECT_THROW(audio::harmonicRatio(x, -16000.0), Error);
-    EXPECT_THROW(audio::spectralFlux(x, Value::scalar(16000.0), 3.0), Error);
+    eval("x = sin(2*pi*220*t);");
+    EXPECT_THROW(eval("pitch(x, 16000, 'Range', [400 50]);"), Error);
+    EXPECT_THROW(eval("pitch(x, 16000, 'Method', 'CEP', 'Range', [400 50]);"), Error);
+    EXPECT_THROW(eval("pitch(x, 16000, 'Method', 'PEF', 'Range', [400 50]);"), Error);
+    EXPECT_THROW(eval("pitch(x, 16000, 'Method', 'LHS', 'Range', [400 50]);"), Error);
+    EXPECT_THROW(eval("pitch(x, 16000, 'Method', 'SRH', 'Range', [400 50]);"), Error);
+    EXPECT_THROW(eval("pitch(x, -16000, 'Range', [50 400]);"), Error);
+    EXPECT_THROW(eval("harmonicRatio(x, -16000);"), Error);
+    EXPECT_THROW(eval("spectralFlux(x, 16000, 3);"), Error);
 }

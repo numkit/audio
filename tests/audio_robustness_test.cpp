@@ -1,44 +1,53 @@
 // modules/audio/tests/audio_robustness_test.cpp
 #include <keel/core.h>
-#include <keel/io.h>
 #include <gtest/gtest.h>
-#include <numkit/audio/io/audio_io.hpp>
+#include <numkit/core/standard_engine.hpp>
 #include <numkit/value/error.hpp>
-#include <vector>
+
+#include "test_vfs.hpp"
 
 using namespace numkit;
-using namespace numkit::audio;
 
 TEST(AudioRobustnessTest, EmptyAndTinyBuffersThrowCleanly) {
-    const keel::u8 tiny[] = "RIF";
-    keel::MemoryReader emptyReader;
-    keel::MemoryReader tinyReader(keel::ByteRef(tiny, 3));
+    StandardEngine engine;
+    auto fs = keel::make_unique<audio_test::MemoryAudioFS>();
+    fs->setFile("empty.dat", nullptr, 0);
+    fs->setFile("tiny.dat", "RIF", 3);
+    engine.registerVirtualFS(keel::move(fs));
 
-    EXPECT_THROW(audioread(emptyReader), Error);
-    EXPECT_THROW(audioread(tinyReader), Error);
-    EXPECT_THROW(audioinfo(emptyReader), Error);
-    EXPECT_THROW(audioinfo(tinyReader), Error);
+    EXPECT_THROW(engine.eval("audioread('memfs:empty.dat');"), Error);
+    EXPECT_THROW(engine.eval("audioread('memfs:tiny.dat');"), Error);
+    EXPECT_THROW(engine.eval("audioinfo('memfs:empty.dat');"), Error);
+    EXPECT_THROW(engine.eval("audioinfo('memfs:tiny.dat');"), Error);
 
-    EXPECT_THROW(midiread(emptyReader), Error);
-    EXPECT_THROW(midiread(tinyReader), Error);
-    EXPECT_THROW(midiinfo(emptyReader), Error);
-    EXPECT_THROW(midiinfo(tinyReader), Error);
+    EXPECT_THROW(engine.eval("midiread('memfs:empty.dat');"), Error);
+    EXPECT_THROW(engine.eval("midiread('memfs:tiny.dat');"), Error);
+    EXPECT_THROW(engine.eval("midiinfo('memfs:empty.dat');"), Error);
+    EXPECT_THROW(engine.eval("midiinfo('memfs:tiny.dat');"), Error);
 }
 
 TEST(AudioRobustnessTest, TruncatedWavDataThrows) {
-    Value y = Value::matrix(100, 1, ValueType::DOUBLE);
-    auto bytes = audiowriteToBytes(y, 44100.0, "wav", 16);
-    EXPECT_GT(bytes.size(), 44u);
+    StandardEngine engine;
+    auto fs = keel::make_unique<audio_test::MemoryAudioFS>();
+    auto *fsPtr = fs.get();
+    engine.registerVirtualFS(keel::move(fs));
 
-    std::vector<keel::u8> truncated(bytes.begin(), bytes.end() - 50);
-    keel::MemoryReader reader(keel::ByteRef(truncated.data(), truncated.size()));
-    EXPECT_THROW(audioread(reader), Error);
+    engine.eval("y = zeros(100, 1); audiowrite('memfs:full.wav', y, 44100, 'BitsPerSample', 16);");
+    const auto *full = fsPtr->getFile("full.wav");
+    ASSERT_NE(full, nullptr);
+    EXPECT_GT(full->size(), 50u);
+
+    fsPtr->setFile("trunc.wav", full->data(), full->size() - 50);
+    EXPECT_THROW(engine.eval("audioread('memfs:trunc.wav');"), Error);
 }
 
 TEST(AudioRobustnessTest, ExtremeSampleRatesAndMultiChannel) {
     const keel::usize N = 100;
     const keel::usize C = 6;
-    const double Fs = 192000.0;
+
+    StandardEngine engine;
+    auto fs = keel::make_unique<audio_test::MemoryAudioFS>();
+    engine.registerVirtualFS(keel::move(fs));
 
     Value y = Value::matrix(N, C, ValueType::DOUBLE);
     double *p = y.doubleDataMut();
@@ -47,15 +56,15 @@ TEST(AudioRobustnessTest, ExtremeSampleRatesAndMultiChannel) {
             p[c * N + t] = 0.1 * (c + 1);
         }
     }
+    engine.setVariable("y", y);
+    engine.eval("audiowrite('memfs:mc.wav', y, 192000, 'BitsPerSample', 24);");
+    engine.eval("[dec, fs_out] = audioread('memfs:mc.wav');");
+    EXPECT_DOUBLE_EQ(engine.eval("fs_out").toScalar(), 192000.0);
 
-    auto bytes = audiowriteToBytes(y, Fs, "wav", 24);
-    keel::MemoryReader reader(bytes.as_ref());
-    AudioData d = audioread(reader);
-    EXPECT_EQ(d.numChannels, 6u);
-    EXPECT_DOUBLE_EQ(d.sampleRate, 192000.0);
-    EXPECT_EQ(d.totalSamples, N);
-
-    const double *dec = d.y.doubleData();
+    Value decVal = engine.eval("dec");
+    EXPECT_EQ(decVal.dims().rows(), N);
+    EXPECT_EQ(decVal.dims().cols(), C);
+    const double *dec = decVal.doubleData();
     for (keel::usize c = 0; c < C; ++c) {
         for (keel::usize t = 0; t < N; ++t) {
             EXPECT_NEAR(dec[c * N + t], 0.1 * (c + 1), 0.0001);
