@@ -11,6 +11,7 @@
 #include <keel/ref.h>
 #include <keel/string.h>
 #include <keel/utf8.h>
+#include <keel/vmath.h>
 
 #include <stem/audio.h>
 
@@ -123,16 +124,15 @@ Value cepstralCoefficients(const Value &S, keel::ArrayRef<Value> opts, keel::All
                     0, 0, "cepstralCoefficients", "",
                     "numkit:cepstralCoefficients:invalidType");
     if (rect != stem::audio::CepstralRectification::None) {
-        keel::ArenaTemp scratch = keel::get_scratch(mr);
-        const auto sv = S.viewDouble(scratch);
-        for (keel::usize i = 0u; i < sv.size(); ++i) {
-            if (!(sv[i] >= 0.0)) {
-                throw Error(keel::format("cepstralCoefficients: input 1 (S) must be "
-                                         "nonnegative for the '{}' rectification (got a negative value).",
-                                         rect == stem::audio::CepstralRectification::CubicRoot ? "cubic-root" : "log"),
-                            0, 0, "cepstralCoefficients", "",
-                            "numkit:cepstralCoefficients:expectedNonnegative");
-            }
+        const bool okNonneg = (S.type() == ValueType::SINGLE)
+            ? keel::vmath::all_nonnegative(S.singleData(), S.numel())
+            : keel::vmath::all_nonnegative(S.doubleData(), S.numel());
+        if (!okNonneg) {
+            throw Error(keel::format("cepstralCoefficients: input 1 (S) must be "
+                                     "nonnegative for the '{}' rectification (got a negative value).",
+                                     rect == stem::audio::CepstralRectification::CubicRoot ? "cubic-root" : "log"),
+                        0, 0, "cepstralCoefficients", "",
+                        "numkit:cepstralCoefficients:expectedNonnegative");
         }
     }
 
@@ -141,45 +141,32 @@ Value cepstralCoefficients(const Value &S, keel::ArrayRef<Value> opts, keel::All
     const keel::usize l = d.dim(0);
     const keel::usize kOut = keel::as<keel::usize>(nc);
 
-    keel::Array<keel::usize> od;
-    od.push_back(d.dim(1));
-    od.push_back(kOut);
-    for (keel::i32 k = 2; k < d.ndim(); ++k) od.push_back(d.dim(k));
-
-    Value out = (od.size() == 2u)
-        ? Value::matrix(od[0u], od[1u], wantSingle ? ValueType::SINGLE : ValueType::DOUBLE, mr)
-        : Value::matrixND(od.data(), keel::as<keel::i32>(od.size()),
-                          wantSingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
+    const Dims outDims = d.replaceLeading2(d.dim(1), kOut);
+    Value out = Value::forDims(outDims, wantSingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
 
     const keel::usize pageFrames = d.dim(1);
     if (l == 0u || pageFrames == 0u || S.numel() == 0u) {
         return out;
     }
 
-    const keel::usize numPages = S.numel() / (l * pageFrames);
-    const keel::usize pageIn = l * pageFrames;
-    const keel::usize pageOut = pageFrames * kOut;
+    const keel::usize numPages = d.trailingProduct(2);
 
     if (wantSingle) {
-        const keel::f32 *sd = S.singleData();
-        keel::f32 *odPtr = out.singleDataMut();
-        for (keel::usize pg = 0u; pg < numPages; ++pg) {
-            (void)stem::audio::cepstral_coefficients(
-                keel::MatRef<keel::f32>(keel::ArrayRef<keel::f32>(sd + pg * pageIn, pageIn), l, pageFrames),
-                kOut, rect,
-                keel::MutMatRef<keel::f32>(keel::MutArrayRef<keel::f32>(odPtr + pg * pageOut, pageOut), pageFrames, kOut),
-                mr);
-        }
+        (void)stem::audio::cepstral_coefficients(
+            keel::VolRef<keel::f32>(keel::ArrayRef<keel::f32>(S.singleData(), S.numel()),
+                                    l, pageFrames, numPages),
+            kOut, rect,
+            keel::MutVolRef<keel::f32>(keel::MutArrayRef<keel::f32>(out.singleDataMut(), out.numel()),
+                                       pageFrames, kOut, numPages),
+            mr);
     } else {
-        const keel::f64 *sd = S.doubleData();
-        keel::f64 *odPtr = out.doubleDataMut();
-        for (keel::usize pg = 0u; pg < numPages; ++pg) {
-            (void)stem::audio::cepstral_coefficients(
-                keel::MatRef<keel::f64>(keel::ArrayRef<keel::f64>(sd + pg * pageIn, pageIn), l, pageFrames),
-                kOut, rect,
-                keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(odPtr + pg * pageOut, pageOut), pageFrames, kOut),
-                mr);
-        }
+        (void)stem::audio::cepstral_coefficients(
+            keel::VolRef<keel::f64>(keel::ArrayRef<keel::f64>(S.doubleData(), S.numel()),
+                                    l, pageFrames, numPages),
+            kOut, rect,
+            keel::MutVolRef<keel::f64>(keel::MutArrayRef<keel::f64>(out.doubleDataMut(), out.numel()),
+                                       pageFrames, kOut, numPages),
+            mr);
     }
     return out;
 }

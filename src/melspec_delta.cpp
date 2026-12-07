@@ -92,8 +92,7 @@ void audioDelta(keel::MutArrayRef<Value> outs, const Value &x, const Value &wind
     const ValueType outType = (x.type() == ValueType::SINGLE) ? ValueType::SINGLE : ValueType::DOUBLE;
     const Dims &d = x.dims();
     const keel::usize rows = d.dim(0);
-    keel::usize cols = 1u;
-    for (keel::i32 k = 1; k < d.ndim(); ++k) cols *= d.dim(k);
+    const keel::usize cols = d.trailingProduct(1);
 
     if (rows == 0u || cols == 0u) {
         if (outs.size() >= 1u) outs[0] = Value::forDims(d, outType, mr);
