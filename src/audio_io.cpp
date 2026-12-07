@@ -79,8 +79,10 @@ void audioread(const Value &filename, const Value &samplesOrType, const Value &d
             throw Error(keel::format("audioread: input {} (samples) must be a 2-element real numeric vector [start finish].", sPos),
                         0, 0, "audioread", "", "numkit:audioread:samples");
         }
-        const keel::f64 s0 = s->elemAsDouble(0u);
-        const keel::f64 s1 = s->elemAsDouble(1u);
+        keel::ArenaTemp sScratch = keel::get_scratch(mr);
+        const auto sv = s->viewDouble(sScratch);
+        const keel::f64 s0 = sv[0];
+        const keel::f64 s1 = sv[1];
         if (!keel::is_finite(s0) || !keel::is_integer(s0) || s0 < 1.0 || s0 > 9007199254740991.0) {
             throw Error("audioread: start sample must be a finite positive integer",
                         0, 0, "audioread", "", "numkit:audioread:samples");

@@ -54,7 +54,7 @@ NUMKIT_AUDIO_API void install(PluginContext &ctx);
 /// @param mr  Memory resource for output allocation (`nullptr` for process default).
 /// @return    Same-shape `DOUBLE` array of mel-scale frequencies.
 /// @see mel2hz, hz2bark, hz2erb, melSpectrogram
-NUMKIT_AUDIO_API Value hz2mel(const Value &hz, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value hz2mel(const Value &hz, keel::Allocator *mr = nullptr);
 
 /// @brief Convert mel-scale frequencies back to linear Hertz (O'Shaughnessy 1987).
 ///
@@ -65,7 +65,7 @@ NUMKIT_AUDIO_API Value hz2mel(const Value &hz, keel::Allocator *mr = nullptr);
 /// @param mr   Memory resource for output allocation (`nullptr` for process default).
 /// @return     Same-shape `DOUBLE` array of frequencies in Hertz.
 /// @see hz2mel, bark2hz, erb2hz
-NUMKIT_AUDIO_API Value mel2hz(const Value &mel, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value mel2hz(const Value &mel, keel::Allocator *mr = nullptr);
 
 /// @brief Convert frequency in Hertz to the Bark critical-band scale (Traunmüller 1990).
 ///
@@ -77,7 +77,7 @@ NUMKIT_AUDIO_API Value mel2hz(const Value &mel, keel::Allocator *mr = nullptr);
 /// @param mr  Memory resource for output allocation (`nullptr` for process default).
 /// @return    Same-shape `DOUBLE` array of Bark-scale values.
 /// @see bark2hz, hz2mel, hz2erb
-NUMKIT_AUDIO_API Value hz2bark(const Value &hz, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value hz2bark(const Value &hz, keel::Allocator *mr = nullptr);
 
 /// @brief Convert Bark critical-band values back to linear Hertz (Traunmüller 1990).
 ///
@@ -88,7 +88,7 @@ NUMKIT_AUDIO_API Value hz2bark(const Value &hz, keel::Allocator *mr = nullptr);
 /// @param mr    Memory resource for output allocation (`nullptr` for process default).
 /// @return      Same-shape `DOUBLE` array of frequencies in Hertz.
 /// @see hz2bark, mel2hz, erb2hz
-NUMKIT_AUDIO_API Value bark2hz(const Value &bark, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value bark2hz(const Value &bark, keel::Allocator *mr = nullptr);
 
 /// @brief Convert frequency in Hertz to the Equivalent Rectangular Bandwidth (ERB-rate) scale.
 ///
@@ -99,7 +99,7 @@ NUMKIT_AUDIO_API Value bark2hz(const Value &bark, keel::Allocator *mr = nullptr)
 /// @param mr  Memory resource for output allocation (`nullptr` for process default).
 /// @return    Same-shape `DOUBLE` array of ERB-rate values.
 /// @see erb2hz, hz2mel, hz2bark, gtcc
-NUMKIT_AUDIO_API Value hz2erb(const Value &hz, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value hz2erb(const Value &hz, keel::Allocator *mr = nullptr);
 
 /// @brief Convert ERB-rate values back to linear Hertz (Glasberg & Moore 1990).
 ///
@@ -110,7 +110,7 @@ NUMKIT_AUDIO_API Value hz2erb(const Value &hz, keel::Allocator *mr = nullptr);
 /// @param mr   Memory resource for output allocation (`nullptr` for process default).
 /// @return     Same-shape `DOUBLE` array of frequencies in Hertz.
 /// @see hz2erb, mel2hz, bark2hz
-NUMKIT_AUDIO_API Value erb2hz(const Value &erb, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value erb2hz(const Value &erb, keel::Allocator *mr = nullptr);
 
 /// @brief Convert loudness level in phon to loudness in sone.
 ///
@@ -128,7 +128,7 @@ NUMKIT_AUDIO_API Value erb2hz(const Value &erb, keel::Allocator *mr = nullptr);
 /// @param mr        Memory resource for output allocation (`nullptr` for process default).
 /// @return          Same-shape `DOUBLE` array of loudness values in sone.
 /// @see sone2phon
-NUMKIT_AUDIO_API Value phon2sone(const Value &phon, const Value &standard = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value phon2sone(const Value &phon, const Value &standard = Value(), keel::Allocator *mr = nullptr);
 
 /// @brief Convert loudness in sone back to loudness level in phon.
 ///
@@ -140,7 +140,7 @@ NUMKIT_AUDIO_API Value phon2sone(const Value &phon, const Value &standard = Valu
 /// @param mr        Memory resource for output allocation (`nullptr` for process default).
 /// @return          Same-shape `DOUBLE` array of loudness-level values in phon.
 /// @see phon2sone
-NUMKIT_AUDIO_API Value sone2phon(const Value &sone, const Value &standard = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value sone2phon(const Value &sone, const Value &standard = Value(), keel::Allocator *mr = nullptr);
 
 // ── Spectral shape descriptors ────────────────────────────────────────────────
 
@@ -170,7 +170,7 @@ NUMKIT_AUDIO_API Value sone2phon(const Value &sone, const Value &standard = Valu
 /// @throws numkit::Error  On invalid signal dtype/shape (`invalidType`, `expectedReal`, `expectedFinite`),
 ///                        bad STFT options, or mismatched frequency vector length (`BadFrequencyVector`).
 /// @see spectralSpread, spectralRolloffPoint, spectralKurtosis, spectralSkewness
-NUMKIT_AUDIO_API Value spectralCentroid(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value spectralCentroid(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @brief Compute spectral spread (power-weighted standard deviation around @ref spectralCentroid).
 ///
@@ -185,7 +185,7 @@ NUMKIT_AUDIO_API Value spectralCentroid(const Value &x, const Value &f, keel::Ar
 /// @return      `NumFrames × NumChannels` spectral spread matrix in Hz.
 /// @throws numkit::Error  On invalid input dimensions/types (`invalidType`, `expectedFinite`) or bad STFT parameters.
 /// @see spectralCentroid, spectralSkewness, spectralKurtosis
-NUMKIT_AUDIO_API Value spectralSpread(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value spectralSpread(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @brief Compute spectral rolloff frequency containing a target fraction of spectral energy.
 ///
@@ -201,7 +201,7 @@ NUMKIT_AUDIO_API Value spectralSpread(const Value &x, const Value &f, keel::Arra
 /// @return      `NumFrames × NumChannels` rolloff frequency matrix in Hz (preserving `SINGLE`/`DOUBLE`).
 /// @throws numkit::Error  On invalid signal/spectrum types (`invalidType`, `expectedFinite`) or invalid STFT/option arguments.
 /// @see spectralCentroid, spectralDecrease, spectralSlope
-NUMKIT_AUDIO_API Value spectralRolloffPoint(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value spectralRolloffPoint(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @brief Compute spectral decrease (average spectral slope relative to the first bin).
 ///
@@ -215,7 +215,7 @@ NUMKIT_AUDIO_API Value spectralRolloffPoint(const Value &x, const Value &f, keel
 /// @return      `NumFrames × NumChannels` dimensionless spectral decrease matrix (preserving `SINGLE`/`DOUBLE`).
 /// @throws numkit::Error  On invalid input types/shapes or invalid STFT parameters.
 /// @see spectralSlope, spectralRolloffPoint
-NUMKIT_AUDIO_API Value spectralDecrease(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value spectralDecrease(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @brief Compute linear regression slope of spectral magnitude/power across frequency bins.
 ///
@@ -229,7 +229,7 @@ NUMKIT_AUDIO_API Value spectralDecrease(const Value &x, const Value &f, keel::Ar
 /// @return      `NumFrames × NumChannels` spectral slope matrix in \f$ \mathrm{Hz}^{-1} \f$.
 /// @throws numkit::Error  On invalid input types/shapes (`BadFrequencyVector`, `insufficientSignalLength`) or bad STFT options.
 /// @see spectralDecrease, spectralCentroid
-NUMKIT_AUDIO_API Value spectralSlope(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value spectralSlope(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @brief Compute frame-to-frame spectral flux (1-output form).
 ///
@@ -292,7 +292,7 @@ template <keel::usize N> requires (N == 2u)
 /// @return      `NumFrames × NumChannels` spectral crest matrix.
 /// @throws numkit::Error  On invalid input types/shapes or bad STFT parameters.
 /// @see spectralFlatness, spectralEntropy
-NUMKIT_AUDIO_API Value spectralCrest(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value spectralCrest(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @brief Compute normalized spectral Shannon entropy per frame and channel.
 ///
@@ -306,7 +306,7 @@ NUMKIT_AUDIO_API Value spectralCrest(const Value &x, const Value &f, keel::Array
 /// @return      `NumFrames × NumChannels` normalized spectral entropy matrix in `[0, 1]`.
 /// @throws numkit::Error  On invalid input types/shapes or bad STFT parameters.
 /// @see spectralFlatness, spectralCrest
-NUMKIT_AUDIO_API Value spectralEntropy(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value spectralEntropy(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @brief Compute spectral flatness (Wiener entropy: geometric mean over arithmetic mean).
 ///
@@ -320,7 +320,7 @@ NUMKIT_AUDIO_API Value spectralEntropy(const Value &x, const Value &f, keel::Arr
 /// @return      `NumFrames × NumChannels` spectral flatness matrix preserving `SINGLE`/`DOUBLE`.
 /// @throws numkit::Error  On invalid input types/shapes or bad STFT parameters.
 /// @see spectralEntropy, spectralCrest
-NUMKIT_AUDIO_API Value spectralFlatness(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value spectralFlatness(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @brief Compute spectral kurtosis (fourth standardized central frequency moment).
 ///
@@ -334,7 +334,7 @@ NUMKIT_AUDIO_API Value spectralFlatness(const Value &x, const Value &f, keel::Ar
 /// @return      `NumFrames × NumChannels` spectral kurtosis matrix preserving `SINGLE`/`DOUBLE`.
 /// @throws numkit::Error  On invalid input types/shapes or bad STFT parameters.
 /// @see spectralSkewness, spectralSpread, spectralCentroid
-NUMKIT_AUDIO_API Value spectralKurtosis(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value spectralKurtosis(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @brief Compute spectral skewness (third standardized central frequency moment).
 ///
@@ -348,7 +348,7 @@ NUMKIT_AUDIO_API Value spectralKurtosis(const Value &x, const Value &f, keel::Ar
 /// @return      `NumFrames × NumChannels` spectral skewness matrix preserving `SINGLE`/`DOUBLE`.
 /// @throws numkit::Error  On invalid input types/shapes or bad STFT parameters.
 /// @see spectralKurtosis, spectralSpread, spectralCentroid
-NUMKIT_AUDIO_API Value spectralSkewness(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value spectralSkewness(const Value &x, const Value &f, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 // ── Mel spectrogram & delta ───────────────────────────────────────────────────
 
@@ -455,7 +455,7 @@ template <keel::usize N> requires (N == 2u)
 ///                        `"log"`/`"cubic-root"` (`expectedNonnegative`), invalid `"NumCoeffs"` (`BadN`),
 ///                        or unrecognized option (`rectification`, `TooManyInputs`).
 /// @see mfcc, gtcc, melSpectrogram
-NUMKIT_AUDIO_API Value cepstralCoefficients(const Value &S, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value cepstralCoefficients(const Value &S, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @brief Compute Mel-Frequency Cepstral Coefficients (MFCC) from a 1-D audio signal.
 ///
@@ -564,7 +564,7 @@ template <keel::usize N> requires (N == 2u || N == 3u)
 /// @return      `NumFrames × 1` `DOUBLE` column vector of estimated fundamental frequencies in Hz.
 /// @throws numkit::Error  On invalid \p fs (`expectedPositive`) or malformed `"Range"` (`BadRange`).
 /// @see harmonicRatio, cepstralCoefficients
-NUMKIT_AUDIO_API Value pitch(const Value &x, const Value &fs, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value pitch(const Value &x, const Value &fs, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @brief Compute per-frame harmonic-to-total-energy ratio of an audio signal.
 ///
@@ -577,7 +577,7 @@ NUMKIT_AUDIO_API Value pitch(const Value &x, const Value &fs, keel::ArrayRef<Val
 /// @return    `NumFrames × 1` `DOUBLE` column vector of harmonic ratios.
 /// @throws numkit::Error  On non-positive or non-finite \p fs (`expectedPositive`).
 /// @see pitch, spectralFlatness
-NUMKIT_AUDIO_API Value harmonicRatio(const Value &x, const Value &fs, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value harmonicRatio(const Value &x, const Value &fs, keel::Allocator *mr = nullptr);
 
 // ── Audio & MIDI file I/O ─────────────────────────────────────────────────────
 
@@ -658,7 +658,7 @@ NUMKIT_AUDIO_API void audiowrite(const Value &filename, const Value &y, const Va
 /// @throws numkit::Error  On invalid path (`type`), missing file (`fileNotFound`), unsupported container
 ///                        (`unsupportedFormat`), or corrupt header (`header`).
 /// @see audioread, audiowrite
-NUMKIT_AUDIO_API Value audioinfo(const Value &filename, const FsContext *fs = nullptr, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value audioinfo(const Value &filename, const FsContext *fs = nullptr, keel::Allocator *mr = nullptr);
 
 /// @brief Read note events (and optional container metadata) from a Standard MIDI File.
 ///
@@ -716,7 +716,7 @@ NUMKIT_AUDIO_API void midiwrite(const Value &filename, const Value &notes, const
 ///                  `InitialTempoBpm`, `Duration`, `TotalNotes`, and `TrackName`.
 /// @throws numkit::Error  On missing file (`fileNotFound`) or invalid/unsupported MIDI stream (`midi`).
 /// @see midiread, midiwrite
-NUMKIT_AUDIO_API Value midiinfo(const Value &filename, const FsContext *fs = nullptr, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value midiinfo(const Value &filename, const FsContext *fs = nullptr, keel::Allocator *mr = nullptr);
 
 /// @}
 } // namespace numkit::audio

@@ -107,11 +107,24 @@ InputData prepareInput(keel::Allocator *mr,
     keel::ArenaTemp xScratch = keel::get_scratch(mr);
     const auto xv = x.viewDouble(xScratch);
 
-    const keel::f64 fs = f.elemAsDouble(0u);
+    const keel::f64 fs = f.toScalar();
     const keel::usize xLen = x.dims().rows();
     const keel::usize numChan = x.dims().cols();
     const bool haveWin = !opts.Window.isEmpty();
     const bool haveOvl = !opts.OverlapLength.isEmpty();
+
+    keel::f64 ovVal = 0.0;
+    bool ovValidated = false;
+    auto validateOverlap = [&]() -> keel::f64 {
+        if (!ovValidated) {
+            argcheck::requireRealFloat(opts.OverlapLength, fn, "OverlapLength", 3,
+                                       argcheck::Attr::Scalar | argcheck::Attr::Integer | argcheck::Attr::Nonnegative,
+                                       floatVoice);
+            ovVal = opts.OverlapLength.toScalar();
+            ovValidated = true;
+        }
+        return ovVal;
+    };
 
     keel::Array<keel::f64> win;
     keel::usize winLen = 0u;
@@ -128,7 +141,7 @@ InputData prepareInput(keel::Allocator *mr,
             winLen = keel::min<keel::usize>(64u, xLen);
             win.assign(winLen, 1.0);
         } else {
-            const keel::f64 ov0 = opts.OverlapLength.elemAsDouble(0u);
+            const keel::f64 ov0 = validateOverlap();
             winLen = keel::as<keel::usize>(keel::floor((keel::as<keel::f64>(xLen) + 7.0 * ov0) / 8.0));
             win.assign(winLen, 1.0);
         }
@@ -152,11 +165,7 @@ InputData prepareInput(keel::Allocator *mr,
         const keel::f64 oNat = keel::round(fs * 0.02);
         overlap = (oNat > 80.0) ? keel::as<keel::usize>(oNat) : (winLen / 2u);
     } else {
-        const Value &O = opts.OverlapLength;
-        argcheck::requireRealFloat(O, fn, "OverlapLength", 3,
-                                   argcheck::Attr::Scalar | argcheck::Attr::Integer | argcheck::Attr::Nonnegative,
-                                   floatVoice);
-        const keel::f64 v = O.elemAsDouble(0u);
+        const keel::f64 v = validateOverlap();
         if (v >= keel::as<keel::f64>(winLen))
             throw Error(keel::format("{}: OverlapLength must be smaller than the window length {}.",
                                      fn, winLen),
@@ -175,7 +184,7 @@ InputData prepareInput(keel::Allocator *mr,
                           argcheck::Attr::Real | argcheck::Attr::Scalar |
                           argcheck::Attr::Positive | argcheck::Attr::Integer,
                           nVoice);
-        const keel::f64 v = Nv.elemAsDouble(0u);
+        const keel::f64 v = Nv.toScalar();
         if (v < 2.0)
             throw Error(keel::format("{}: FFTLength must be at least 2.", fn),
                         0, 0, fn, "", keel::format("numkit:{}:mustBeGreaterThanOrEqual", fn));
@@ -194,8 +203,9 @@ InputData prepareInput(keel::Allocator *mr,
         if (R.numel() != 2u)
             throw Error(keel::format("{}: input Range must be a 1-by-2 row vector.", fn),
                         0, 0, fn, "", keel::format("numkit:{}:expectedRow", fn));
-        rLo = R.elemAsDouble(0u);
-        rHi = R.elemAsDouble(1u);
+        const auto rv = R.viewDouble(xScratch);
+        rLo = rv[0];
+        rHi = rv[1];
         if (!keel::is_finite(rLo) || !keel::is_finite(rHi))
             throw Error(keel::format("{}: input Range must be finite.", fn),
                         0, 0, fn, "", keel::format("numkit:{}:expectedFinite", fn));
