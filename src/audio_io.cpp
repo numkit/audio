@@ -57,7 +57,7 @@ Value midiInfoStruct(const keel::audiofile::MidiInfo &ki, keel::Allocator *mr)
 void audioread(const Value &filename, const Value &samplesOrType, const Value &dataType,
                const FsContext *fs, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    if (!filename.isChar() && !filename.isString())
+    if (!filename.isText())
         throw Error("audioread: filename must be a string",
                     0, 0, "audioread", "", "numkit:audioread:type");
 
@@ -186,7 +186,7 @@ Value audioread(const Value &filename, const Value &samplesOrType, const Value &
 void audiowrite(const Value &filename, const Value &y, const Value &sampleRateVal,
                 keel::ArrayRef<Value> opts, const FsContext *fs, keel::Allocator *mr)
 {
-    if (!filename.isChar() && !filename.isString())
+    if (!filename.isText())
         throw Error("audiowrite: filename must be a string",
                     0, 0, "audiowrite", "", "numkit:audiowrite:type");
     if (!y.isNumeric())
@@ -274,7 +274,7 @@ void audiowrite(const Value &filename, const Value &y, const Value &sampleRateVa
 
 Value audioinfo(const Value &filename, const FsContext *fs, keel::Allocator *mr)
 {
-    if (!filename.isChar() && !filename.isString())
+    if (!filename.isText())
         throw Error("audioinfo: filename must be a string",
                     0, 0, "audioinfo", "", "numkit:audioinfo:type");
 
@@ -360,7 +360,7 @@ Value midiread(const Value &filename, const FsContext *fs, keel::Allocator *mr)
 void midiwrite(const Value &filename, const Value &notesVal, const Value &tpqnArg,
                const Value &tempoArg, const FsContext *fs, keel::Allocator *mr)
 {
-    if (!filename.isChar() && !filename.isString())
+    if (!filename.isText())
         throw Error("midiwrite: filename must be a string",
                     0, 0, "midiwrite", "", "numkit:midiwrite:type");
     const keel::String path = filename.toString();
