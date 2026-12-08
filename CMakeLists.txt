@@ -168,7 +168,7 @@ if(NOT TARGET keel::keel)
     FetchContent_Declare(
         keel
         GIT_REPOSITORY https://github.com/keelcpp/keel.git
-        GIT_TAG        2a47a391be8a449d9d0e3ddfe495a0fdfd7be37b
+        GIT_TAG        b2a0535ab512ae6d363905aad000e6f4dc52f352
     )
     FetchContent_MakeAvailable(keel)
 endif()
@@ -183,7 +183,7 @@ if(NOT TARGET keel::audiofile)
     FetchContent_Declare(
         keel_audiofile
         GIT_REPOSITORY https://github.com/keelcpp/audiofile.git
-        GIT_TAG        510d659b3ae4c91d927b34f0731988477721c152
+        GIT_TAG        8f0b4cd4af707825e92809661929a157b4d959ac
     )
     FetchContent_MakeAvailable(keel_audiofile)
 endif()
@@ -198,7 +198,7 @@ if(NOT TARGET stem::audio)
     FetchContent_Declare(
         stem_audio
         GIT_REPOSITORY https://github.com/stemcpp/audio.git
-        GIT_TAG        f53b0515634a5a0fd12a063bf4b37295e7a7dd68
+        GIT_TAG        8f11a6573472cfb2c7af8530597f851eac163666
     )
     FetchContent_MakeAvailable(stem_audio)
 endif()
