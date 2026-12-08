@@ -7,12 +7,12 @@
 #include <keel/ref.h>
 #include <numkit/audio.hpp>
 #include <numkit/audio/c_api.h>
-#include <numkit/ops/rng_context.hpp>
+#include <numkit/sys/rng_context.hpp>
 #include <numkit/sys/lite_context.hpp>
 #include <numkit/value/c_api_bridge.hpp>
 
 struct numkit_audio_ctx_s {
-    numkit::ops::RngContext rng;
+    numkit::sys::RngContext rng;
     numkit::sys::LitePluginContext ctx;
 
     numkit_audio_ctx_s() : ctx(&rng)

@@ -19,12 +19,9 @@ include(FetchContent)
 set(_numkit_prebuilt_dir "${CMAKE_CURRENT_SOURCE_DIR}/../numkit/build")
 find_library(_numkit_lib_value NAMES numkit_value PATHS "${_numkit_prebuilt_dir}/_deps/numkit_value" "${_numkit_prebuilt_dir}/_deps/numkit_value/Release" NO_DEFAULT_PATH)
 find_library(_numkit_lib_sys   NAMES numkit_sys   PATHS "${_numkit_prebuilt_dir}/_deps/numkit_sys"   "${_numkit_prebuilt_dir}/_deps/numkit_sys/Release"   NO_DEFAULT_PATH)
-find_library(_numkit_lib_ops   NAMES numkit_ops   PATHS "${_numkit_prebuilt_dir}/_deps/numkit_ops"   "${_numkit_prebuilt_dir}/_deps/numkit_ops/Release"   NO_DEFAULT_PATH)
-find_library(_numkit_lib_hwy   NAMES hwy          PATHS "${_numkit_prebuilt_dir}/_deps/highway-build" "${_numkit_prebuilt_dir}/_deps/highway-build/Release" NO_DEFAULT_PATH)
 
-if(NOT TARGET numkit_value AND _numkit_lib_value AND _numkit_lib_sys AND _numkit_lib_ops AND _numkit_lib_hwy AND EXISTS "${_numkit_prebuilt_dir}/_deps/highway-src/hwy/highway.h")
+if(NOT TARGET numkit_value AND _numkit_lib_value AND _numkit_lib_sys)
     message(STATUS "Using prebuilt foundation libraries from ${_numkit_prebuilt_dir}")
-    find_package(Threads REQUIRED)
     add_library(numkit_value STATIC IMPORTED GLOBAL)
     set_target_properties(numkit_value PROPERTIES
         IMPORTED_LOCATION "${_numkit_lib_value}"
@@ -39,21 +36,6 @@ if(NOT TARGET numkit_value AND _numkit_lib_value AND _numkit_lib_sys AND _numkit
         INTERFACE_LINK_LIBRARIES "numkit_value"
     )
     add_library(numkit::sys ALIAS numkit_sys)
-
-    add_library(hwy STATIC IMPORTED GLOBAL)
-    set_target_properties(hwy PROPERTIES
-        IMPORTED_LOCATION "${_numkit_lib_hwy}"
-        INTERFACE_INCLUDE_DIRECTORIES "${_numkit_prebuilt_dir}/_deps/highway-src"
-    )
-
-    add_library(numkit_ops STATIC IMPORTED GLOBAL)
-    set_target_properties(numkit_ops PROPERTIES
-        IMPORTED_LOCATION "${_numkit_lib_ops}"
-        INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../ops/include"
-        INTERFACE_COMPILE_DEFINITIONS "NUMKIT_WITH_SIMD=1;NUMKIT_WITH_THREADS=1"
-        INTERFACE_LINK_LIBRARIES "numkit_value;hwy;Threads::Threads"
-    )
-    add_library(numkit::ops ALIAS numkit_ops)
 endif()
 
 # Dependency: numkit/value
@@ -90,21 +72,6 @@ if(NOT TARGET numkit_sys)
             GIT_TAG main
         )
         FetchContent_MakeAvailable(numkit_sys)
-    endif()
-endif()
-
-# Dependency: numkit/ops
-if(NOT TARGET numkit_ops)
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../ops/CMakeLists.txt")
-        message(STATUS "Using local numkit/ops from ${CMAKE_CURRENT_SOURCE_DIR}/../ops")
-        add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../ops" _deps/numkit_ops)
-    else()
-        FetchContent_Declare(
-            numkit_ops
-            GIT_REPOSITORY https://github.com/numkit/ops.git
-            GIT_TAG main
-        )
-        FetchContent_MakeAvailable(numkit_ops)
     endif()
 endif()
 
@@ -220,7 +187,7 @@ target_include_directories(numkit_audio
 )
 
 target_link_libraries(numkit_audio
-    PUBLIC numkit_value numkit_sys numkit_ops numkit_value_c
+    PUBLIC numkit_value numkit_sys numkit_value_c
     PRIVATE keel::audiofile stem::audio
 )
 
@@ -258,7 +225,7 @@ if(NUMKIT_BUILD_TESTS AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
             set_target_properties(numkit PROPERTIES
                 IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/../numkit/build/Release/numkit.lib"
                 INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../numkit/include"
-                INTERFACE_LINK_LIBRARIES "numkit_value;numkit_sys;numkit_ops"
+                INTERFACE_LINK_LIBRARIES "numkit_value;numkit_sys"
             )
         else()
             set(NUMKIT_BUILD_CLI OFF CACHE BOOL "" FORCE)
