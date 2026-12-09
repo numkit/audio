@@ -442,9 +442,9 @@ void spectralFlux(const Value &x, const Value &f, keel::ArrayRef<Value> opts,
     const auto fcMat = wantFc ? keel::MutMatRef<keel::f64>(fcBuf.as_mut_ref(), mBins, nChan)
                               : keel::MutMatRef<keel::f64>{};
 
-    if (d.X.type() == ValueType::COMPLEX) {
+    if (d.X.isComplex()) {
         (void)stem::audio::spectral_flux_batch(
-            keel::ArrayRef<keel::c64>(d.X.complexData(), mBins * nFrames * nChan),
+            d.X.viewComplex(scratch),
             mBins, nFrames, nChan, p, icRef,
             keel::MutMatRef<keel::f64>(fluxBuf.as_mut_ref(), nFrames, nChan), fcMat);
     } else {

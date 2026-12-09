@@ -101,7 +101,7 @@ void audioDelta(const Value &x, const Value &windowLength, const Value &initialC
             throw Error(keel::format("audioDelta: initialCondition must have {} rows and {} channels.",
                                      stateLen, cols),
                         0, 0, "audioDelta", "", "numkit:audioDelta:BadInitialConditions");
-        if (ic->type() == ValueType::COMPLEX)
+        if (ic->isComplex())
             throw Error("audioDelta: initialCondition must be real.",
                         0, 0, "audioDelta", "", "numkit:audioDelta:BadInitialConditions");
     }
