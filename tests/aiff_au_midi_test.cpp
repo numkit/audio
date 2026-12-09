@@ -2,7 +2,7 @@
 #include <keel/core.h>
 #include <keel/math.h>
 #include <gtest/gtest.h>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 
 #include "test_vfs.hpp"
 

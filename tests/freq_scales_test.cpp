@@ -3,7 +3,7 @@
 // Regression guard for Audio Toolbox frequency-scale and loudness
 // conversions (cycle A).
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 #include <cmath>

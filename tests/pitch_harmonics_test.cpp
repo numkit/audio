@@ -1,7 +1,7 @@
 // toolboxes/audio/tests/pitch_harmonics_test.cpp
 // Regression guard for Audio Cycle E (FINAL): pitch + harmonicRatio.
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <numkit/value/error.hpp>
 #include <gtest/gtest.h>
 

@@ -3,7 +3,7 @@
 // Regression guard for Audio Cycle D: cepstralCoefficients / mfcc / gtcc.
 // cepstralCoefficients is bit-equal vs MATLAB; mfcc/gtcc shape-only.
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

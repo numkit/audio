@@ -5,7 +5,7 @@
 // per-metric value checks. Time-domain (x, fs) form is exercised
 // in the smoke .m and the parity spec.
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

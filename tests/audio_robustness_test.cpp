@@ -1,7 +1,7 @@
 // modules/audio/tests/audio_robustness_test.cpp
 #include <keel/core.h>
 #include <gtest/gtest.h>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <numkit/value/error.hpp>
 
 #include "test_vfs.hpp"

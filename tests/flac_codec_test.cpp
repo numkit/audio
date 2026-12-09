@@ -1,7 +1,7 @@
 // modules/audio/tests/flac_codec_test.cpp
 #include <keel/core.h>
 #include <gtest/gtest.h>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <cmath>
 #include <vector>
 

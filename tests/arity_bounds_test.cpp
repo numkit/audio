@@ -4,7 +4,7 @@
 // Every bounded contract gets a max+1 call that must fail with
 // numkit:<fn>:maxnargin.
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <numkit/core/engine.hpp>
 #include <numkit/value/error.hpp>
 #include <gtest/gtest.h>
