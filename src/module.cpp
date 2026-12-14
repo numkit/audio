@@ -39,14 +39,14 @@ constexpr BuiltinEntry kAudioBuiltins[] = {
     entry<"spectralKurtosis",     &spectralKurtosis>(),
     entry<"spectralSkewness",     &spectralSkewness>(),
 
-    entryMulti<"melSpectrogram", 2u, 3u, 3u, &melSpectrogram>(),
+    entryMultiOpts<"melSpectrogram", 2u, 3u, &melSpectrogram>(),
     entryMulti<"audioDelta",     1u, 3u, 2u, &audioDelta>(),
 
     entry<"cepstralCoefficients", &cepstralCoefficients>(),
-    entryMulti<"mfcc", 2u, 3u, 3u, &mfcc>(),
-    entryMulti<"gtcc", 2u, 3u, 3u, &gtcc>(),
+    entryMultiOpts<"mfcc", 2u, 4u, &mfcc>(),
+    entryMultiOpts<"gtcc", 2u, 4u, &gtcc>(),
 
-    entry<"pitch",         &pitch>(),
+    entryMultiOpts<"pitch", 2u, 2u, &pitch>(),
     entry<"harmonicRatio", &harmonicRatio>(),
 
     entryMultiFs<"audioread", 1u, 3u, 2u, &audioread>(),
@@ -55,6 +55,7 @@ constexpr BuiltinEntry kAudioBuiltins[] = {
     entryMultiFs<"midiread", 1u, 1u, 2u, &midiread>(),
     entry<"midiwrite", &midiwrite, 2u>(),
     entry<"midiinfo",  &midiinfo>(),
+    entry<"midicontrols", &midicontrols>(),
 };
 
 } // namespace

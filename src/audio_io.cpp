@@ -15,11 +15,14 @@
 #include <keel/string.h>
 #include <keel/utf8.h>
 
+#include <stem/audio.h>
+
 #include <numkit/audio.hpp>
 #include <numkit/sys/fs_context.hpp>
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
+#include <numkit/value/value_type.hpp>
 
 namespace numkit::audio {
 
@@ -231,17 +234,33 @@ void audiowrite(const Value &filename, const Value &y, const Value &sampleRateVa
                     0, 0, "audiowrite", "", "numkit:audiowrite:empty");
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const keel::usize totalSamples = numFrames * numChannels;
+    const keel::u32 nc32 = keel::as<keel::u32>(numChannels);
     keel::audiofile::AudioView view;
-    if (bitsPerSample == 32u && y.type() == ValueType::SINGLE) {
+    if (y.type() == ValueType::UINT8) {
+        view = keel::audiofile::AudioView::from_u8(
+            keel::ArrayRef<keel::u8>(y.uint8Data(), totalSamples),
+            numFrames, nc32, sampleRate, keel::audiofile::ChannelLayout::Planar);
+    } else if (y.type() == ValueType::INT8) {
+        view = keel::audiofile::AudioView::from_i8(
+            keel::ArrayRef<keel::i8>(y.int8Data(), totalSamples),
+            numFrames, nc32, sampleRate, keel::audiofile::ChannelLayout::Planar);
+    } else if (y.type() == ValueType::INT16) {
+        view = keel::audiofile::AudioView::from_i16(
+            keel::ArrayRef<keel::i16>(y.int16Data(), totalSamples),
+            numFrames, nc32, sampleRate, keel::audiofile::ChannelLayout::Planar);
+    } else if (y.type() == ValueType::INT32) {
+        view = keel::audiofile::AudioView::from_i32(
+            keel::ArrayRef<keel::i32>(y.int32Data(), totalSamples),
+            numFrames, nc32, sampleRate, keel::audiofile::ChannelLayout::Planar);
+    } else if (bitsPerSample == 32u && y.type() == ValueType::SINGLE) {
         view = keel::audiofile::AudioView::from_f32(
-            keel::ArrayRef<keel::f32>(y.singleData(), numFrames * numChannels),
-            numFrames, keel::as<keel::u32>(numChannels), sampleRate,
-            keel::audiofile::ChannelLayout::Planar);
+            keel::ArrayRef<keel::f32>(y.singleData(), totalSamples),
+            numFrames, nc32, sampleRate, keel::audiofile::ChannelLayout::Planar);
     } else {
         view = keel::audiofile::AudioView::from_f64(
             y.viewDouble(scratch),
-            numFrames, keel::as<keel::u32>(numChannels), sampleRate,
-            keel::audiofile::ChannelLayout::Planar);
+            numFrames, nc32, sampleRate, keel::audiofile::ChannelLayout::Planar);
     }
 
     const bool isWav = (fmt == "wav" || fmt == "wave");
@@ -315,6 +334,19 @@ Value audioinfo(const Value &filename, const FsContext *fs, keel::Allocator *mr)
 void midiread(const Value &filename, const FsContext *fs,
               keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
+    if (filename.isStruct() && filename.hasField("__nk_midicontrols__")) {
+        if (outs.size() > 1u)
+            throw Error("midiread: too many output arguments for midicontrols.",
+                        0, 0, "midiread", "", "numkit:midiread:maxargout");
+        if (!outs.empty()) {
+            outs[0] = filename.field("Values");
+        }
+        return;
+    }
+    if (!filename.isText())
+        throw Error("midiread: input must be a midicontrols object or MIDI filename.",
+                    0, 0, "midiread", "", "numkit:midiread:type");
+
     const keel::String path = filename.toString();
     auto rp = resolveFs(fs).resolvePath(path.as_ref());
     if (!rp.fs || !rp.fs->exists(rp.path))
@@ -334,10 +366,10 @@ void midiread(const Value &filename, const FsContext *fs,
         ? Value::matrixUninit(n, 6u, ValueType::DOUBLE, mr)
         : Value::matrix(0u, 6u, ValueType::DOUBLE, mr);
     if (n > 0u) {
-        (void)keel::audiofile::midi_notes_to_matrix(
+        keel::discard(keel::audiofile::midi_notes_to_matrix(
             notes.as_ref(),
             keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(mat.doubleDataMut(), n * 6u), n, 6u),
-            1u);
+            1u));
     }
     if (outs.size() >= 1u) outs[0] = keel::move(mat);
 
@@ -418,6 +450,66 @@ Value midiinfo(const Value &filename, const FsContext *fs, keel::Allocator *mr)
                     0, 0, "midiinfo", "", "numkit:midiinfo:midi");
 
     return midiInfoStruct(res.value(), mr);
+}
+
+Value midicontrols(keel::ArrayRef<Value> opts, keel::Allocator *mr)
+{
+    static constexpr argcheck::EnumChoice<bool> kModeChoices[] = {
+        {"normalized", false},
+        {"rawmidi", true},
+    };
+
+    bool rawmidi = false;
+    keel::String midiDevice;
+    argcheck::ArgParser parser(opts, "midicontrols", 1u);
+    const Value *ctrlPos = parser.consumePositionalNonText();
+    const Value *initPos = parser.consumePositionalNonText();
+    parser.parse(
+        argcheck::optEnum(rawmidi, "OutputMode", kModeChoices),
+        argcheck::optString(midiDevice, "MIDIDevice")
+    );
+
+    if (ctrlPos && !ctrlPos->isEmpty()) {
+        argcheck::require(
+            *ctrlPos, "midicontrols", "controlNumbers", 1,
+            argcheck::kNumericLogical, argcheck::Attr::Real | argcheck::Attr::Finite);
+    }
+    if (initPos && !initPos->isEmpty()) {
+        argcheck::require(
+            *initPos, "midicontrols", "initialValues", 2,
+            argcheck::kNumericLogical, argcheck::Attr::Real | argcheck::Attr::Finite);
+    }
+
+    const bool hasCtrls = ctrlPos && !ctrlPos->isEmpty();
+    const bool hasInit = initPos && !initPos->isEmpty();
+    const keel::usize nCtrl = hasCtrls ? ctrlPos->numel() : (hasInit ? initPos->numel() : 1u);
+
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    keel::Array<keel::f64> initBuf(0u, 0.0, scratch.allocator());
+    keel::ArrayRef<keel::f64> initRef;
+    if (!hasInit) {
+        initBuf.assign(nCtrl, 0.0);
+        initRef = initBuf.as_ref();
+    } else if (initPos->numel() == 1u) {
+        initBuf.assign(nCtrl, initPos->toScalar());
+        initRef = initBuf.as_ref();
+    } else if (initPos->numel() == nCtrl) {
+        initRef = initPos->viewDouble(scratch);
+    } else {
+        throw Error("midicontrols: initialValues size must be 1 or match controlNumbers.",
+                    0, 0, "midicontrols", "", "numkit:midicontrols:sizeMismatch");
+    }
+
+    keel::Array<keel::f64> quantBuf(nCtrl, 0.0, scratch.allocator());
+    keel::discard(stem::audio::quantize_midi_control_values(
+        initRef, rawmidi, quantBuf.as_mut_ref()));
+
+    Value st = Value::structure(mr);
+    st.field("__nk_midicontrols__") = Value::scalar(1.0, mr);
+    st.field("Controls") = hasCtrls ? *ctrlPos : Value::matrix(0u, 0u, ValueType::DOUBLE, mr);
+    st.field("Values") = Value::fromBuffer(Dims{1u, nCtrl}, quantBuf.as_ref(), ValueType::DOUBLE, mr);
+    st.field("OutputMode") = Value::fromString(rawmidi ? "rawmidi" : "normalized", mr);
+    return st;
 }
 
 } // namespace numkit::audio

@@ -20,49 +20,143 @@
 
 namespace numkit::audio {
 
-void melSpectrogram(const Value &x, const Value &fsVal, const Value &numBandsVal,
+void melSpectrogram(const Value &x, const Value &fsVal, keel::ArrayRef<Value> opts,
                     keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    const keel::f64 fs = fsVal.toScalar();
+    argcheck::ArgVoice xVoice;
+    xVoice.badClass = "invalidType";
+    argcheck::require(x, "melSpectrogram", "x", 1, argcheck::kNumericLogical,
+                      argcheck::Attr::Real | argcheck::Attr::Finite | argcheck::Attr::Matrix2D,
+                      xVoice);
+    const keel::f64 fs = argcheck::expectedReal(fsVal, 2, "fs", "melSpectrogram");
     if (!(fs > 0.0) || !keel::is_finite(fs))
         throw Error("melSpectrogram: fs must be a finite positive scalar",
                     0, 0, "melSpectrogram", "", "numkit:melSpectrogram:expectedPositive");
 
+    static constexpr argcheck::EnumChoice<stem::audio::MelStyle> kMelStyleChoices[] = {
+        {"oshaughnessy", stem::audio::MelStyle::Oshaughnessy},
+        {"slaney", stem::audio::MelStyle::Slaney},
+    };
+    static constexpr argcheck::EnumChoice<stem::audio::MelSpectrumType> kSpecTypeChoices[] = {
+        {"power", stem::audio::MelSpectrumType::Power},
+        {"magnitude", stem::audio::MelSpectrumType::Magnitude},
+    };
+    static constexpr argcheck::EnumChoice<stem::audio::FilterBankNorm> kFbNormChoices[] = {
+        {"bandwidth", stem::audio::FilterBankNorm::Bandwidth},
+        {"area", stem::audio::FilterBankNorm::Area},
+        {"none", stem::audio::FilterBankNorm::None},
+    };
+    static constexpr argcheck::EnumChoice<stem::audio::FilterBankDomain> kFbDomainChoices[] = {
+        {"linear", stem::audio::FilterBankDomain::Linear},
+        {"warped", stem::audio::FilterBankDomain::Warped},
+    };
+
+    stem::audio::MelSpectrogramOptions melOpts;
+    Value winVal;
     keel::i32 numBands = 32;
-    argcheck::SlotParser slots("melSpectrogram", 3u, numBandsVal);
-    slots.optionalInt(numBands, "numBands", 1.0, {}, /*allowEmpty=*/false);
+    keel::i32 overlapI = -1;
+    keel::i32 fftLenI = -1;
+    keel::f64 freqLo = 0.0;
+    keel::f64 freqHi = fs * 0.5;
 
-    const keel::usize n = x.numel();
-    const keel::usize winLen = keel::as<keel::usize>(keel::round(fs * 0.03));
-    const keel::usize overlap = keel::as<keel::usize>(keel::round(fs * 0.02));
-    const keel::usize hop = (winLen > overlap) ? (winLen - overlap) : 1u;
-    const keel::usize numFrames = (n >= winLen && winLen > 0u) ? ((n - winLen) / hop + 1u) : 0u;
-    const keel::usize m = keel::as<keel::usize>(numBands);
+    argcheck::ArgParser parser(opts, "melSpectrogram", 3u);
+    if (const Value *pos0 = parser.consumePositionalNonText()) {
+        if (pos0->isEmpty())
+            throw Error("melSpectrogram: NumBands must be a finite positive integer.",
+                        0, 0, "melSpectrogram", "", "numkit:melSpectrogram:BadNumBands");
+        const keel::f64 nb = argcheck::expectedReal(*pos0, 3, "NumBands", "melSpectrogram");
+        if (!keel::is_finite(nb) || !keel::is_integer(nb) || nb < 1.0)
+            throw Error("melSpectrogram: NumBands must be a positive integer.",
+                        0, 0, "melSpectrogram", "", "numkit:melSpectrogram:BadNumBands");
+        numBands = keel::as<keel::i32>(nb);
+    }
+    parser.parse(
+        argcheck::optValue(winVal, "Window"),
+        argcheck::optInt(overlapI, "OverlapLength", 0.0),
+        argcheck::optInt(fftLenI, "FFTLength", 2.0),
+        argcheck::optInt(numBands, "NumBands", 1.0),
+        argcheck::optEnum(melOpts.mel_style, "MelStyle", kMelStyleChoices),
+        argcheck::optEnum(melOpts.spectrum_type, "SpectrumType", kSpecTypeChoices),
+        argcheck::optBool(melOpts.apply_log, "ApplyLog"),
+        argcheck::optEnum(melOpts.fb_norm, "FilterBankNormalization", kFbNormChoices),
+        argcheck::optEnum(melOpts.fb_domain, "FilterBankDesignDomain", kFbDomainChoices),
+        argcheck::optPair(freqLo, freqHi, "FrequencyRange").nonNegative().ordered(),
+        argcheck::optBool(melOpts.window_norm, "WindowNormalization")
+    );
 
-    Value S = Value::matrix(m, numFrames, ValueType::DOUBLE, mr);
+    if (freqHi > fs * 0.5 + 1e-9)
+        throw Error("melSpectrogram: FrequencyRange upper bound exceeds fs/2.",
+                    0, 0, "melSpectrogram", "", "numkit:melSpectrogram:BadFrequencyRange");
+
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    keel::usize winLen = keel::as<keel::usize>(keel::round(fs * 0.03));
+    if (!winVal.isEmpty()) {
+        argcheck::ArgVoice wv;
+        wv.badClass = "invalidType";
+        argcheck::requireRealFloat(winVal, "melSpectrogram", "Window", 3,
+                                   argcheck::Attr::NonemptyVector | argcheck::Attr::Finite, wv);
+        winLen = winVal.numel();
+        melOpts.window = winVal.viewDouble(scratch);
+    }
+    if (winLen == 0u)
+        throw Error("melSpectrogram: Window length must be at least 1.",
+                    0, 0, "melSpectrogram", "", "numkit:melSpectrogram:BadWindow");
+
+    if (overlapI >= 0) {
+        if (keel::as<keel::usize>(overlapI) >= winLen)
+            throw Error("melSpectrogram: OverlapLength must be strictly less than window length.",
+                        0, 0, "melSpectrogram", "", "numkit:melSpectrogram:BadOverlapLength");
+        melOpts.overlap = keel::as<keel::usize>(overlapI);
+    }
+    const keel::usize overlapEff = (melOpts.overlap == keel::Limits<keel::usize>::kMax)
+        ? (winVal.isEmpty() ? keel::min<keel::usize>(winLen - 1u, keel::as<keel::usize>(keel::round(fs * 0.02)))
+                            : keel::min<keel::usize>(winLen - 1u, keel::as<keel::usize>(keel::round(keel::as<keel::f64>(winLen) * 0.5))))
+        : melOpts.overlap;
+
+    const keel::usize fftLen = (fftLenI >= 0) ? keel::as<keel::usize>(fftLenI) : winLen;
+    if (fftLen < winLen)
+        throw Error("melSpectrogram: FFTLength must be greater than or equal to window length.",
+                    0, 0, "melSpectrogram", "", "numkit:melSpectrogram:BadFFTLength");
+    melOpts.fft_len = fftLen;
+    melOpts.num_bands = keel::as<keel::usize>(numBands);
+    melOpts.freq_lo = freqLo;
+    melOpts.freq_hi = freqHi;
+
+    const Dims &xd = x.dims();
+    const bool isRowVec = (xd.ndim() == 2 && xd.rows() == 1u && xd.cols() > 1u);
+    const keel::usize numSamples = isRowVec ? xd.cols() : xd.rows();
+    const keel::usize numChan = isRowVec ? 1u : xd.cols();
+    const keel::usize hop = (winLen > overlapEff) ? (winLen - overlapEff) : 1u;
+    const keel::usize numFrames = (numSamples >= winLen) ? ((numSamples - winLen) / hop + 1u) : 0u;
+    const keel::usize m = melOpts.num_bands;
+    const ValueType outType = (x.type() == ValueType::SINGLE) ? ValueType::SINGLE : ValueType::DOUBLE;
+    const Dims sDims = (numChan <= 1u) ? Dims{m, numFrames} : Dims{m, numFrames, numChan};
+
+    keel::Array<keel::f64> sBuf(m * numFrames * numChan, 0.0, scratch.allocator());
     Value F = Value::matrix(1u, m, ValueType::DOUBLE, mr);
     Value T = Value::matrix(numFrames, numFrames == 0u ? 0u : 1u, ValueType::DOUBLE, mr);
 
-    if (numFrames > 0u && winLen > 0u && m > 0u) {
-        keel::ArenaTemp scratch = keel::get_scratch(mr);
-        (void)stem::audio::mel_spectrogram(
-            x.viewDouble(scratch), fs, m,
-            keel::MutMatRef<keel::f64>(
-                keel::MutArrayRef<keel::f64>(S.doubleDataMut(), m * numFrames), m, numFrames),
+    if (m > 0u) {
+        const auto xRef = (numSamples * numChan > 0u) ? x.viewDouble(scratch) : keel::ArrayRef<keel::f64>{};
+        keel::discard(stem::audio::mel_spectrogram_batch(
+            keel::MatRef<keel::f64>(xRef, numSamples, numChan), fs, melOpts,
+            keel::MutVolRef<keel::f64>(sBuf.as_mut_ref(), m, numFrames, numChan),
             keel::MutArrayRef<keel::f64>(F.doubleDataMut(), m),
-            keel::MutArrayRef<keel::f64>(T.doubleDataMut(), numFrames),
-            scratch.allocator());
+            numFrames > 0u ? keel::MutArrayRef<keel::f64>(T.doubleDataMut(), numFrames)
+                           : keel::MutArrayRef<keel::f64>{},
+            scratch.allocator()));
     }
 
+    Value S = Value::fromBuffer(sDims, sBuf.as_ref(), outType, mr);
     if (outs.size() >= 1u) outs[0] = keel::move(S);
     if (outs.size() >= 2u) outs[1] = keel::move(F);
     if (outs.size() >= 3u) outs[2] = keel::move(T);
 }
 
-Value melSpectrogram(const Value &x, const Value &fs, const Value &numBands, keel::Allocator *mr)
+Value melSpectrogram(const Value &x, const Value &fs, keel::ArrayRef<Value> opts, keel::Allocator *mr)
 {
     Value out;
-    melSpectrogram(x, fs, numBands, keel::MutArrayRef<Value>(&out, 1u), mr);
+    melSpectrogram(x, fs, opts, keel::MutArrayRef<Value>(&out, 1u), mr);
     return out;
 }
 
@@ -117,18 +211,18 @@ void audioDelta(const Value &x, const Value &windowLength, const Value &initialC
 
     if (outType == ValueType::DOUBLE) {
         Value out = Value::forDims(d, ValueType::DOUBLE, mr);
-        (void)stem::audio::audio_delta_batch(
+        keel::discard(stem::audio::audio_delta_batch(
             keel::MatRef<keel::f64>(xRef, rows, cols), l, ziRef,
             keel::MutMatRef<keel::f64>(
                 keel::MutArrayRef<keel::f64>(out.doubleDataMut(), rows * cols), rows, cols),
-            zfMat, scratch.allocator());
+            zfMat, scratch.allocator()));
         if (outs.size() >= 1u) outs[0] = keel::move(out);
     } else {
         keel::Array<keel::f64> yBuf(rows * cols, 0.0, scratch.allocator());
-        (void)stem::audio::audio_delta_batch(
+        keel::discard(stem::audio::audio_delta_batch(
             keel::MatRef<keel::f64>(xRef, rows, cols), l, ziRef,
             keel::MutMatRef<keel::f64>(yBuf.as_mut_ref(), rows, cols),
-            zfMat, scratch.allocator());
+            zfMat, scratch.allocator()));
         if (outs.size() >= 1u) outs[0] = Value::fromBuffer(d, yBuf.as_ref(), ValueType::SINGLE, mr);
     }
 

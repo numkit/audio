@@ -81,7 +81,7 @@ TEST(AudioCppApiTest, MelSpectrogramDeltaAndCepstral)
     const Value sig = makeSine(440.0, 8000.0, 0.2);
 
     const Value sOnly = audio::melSpectrogram(sig, fs);
-    auto [S, F, T] = audio::melSpectrogram<3>(sig, fs, Value::scalar(24.0));
+    auto [S, F, T] = audio::melSpectrogram<3>(sig, fs, {Value::scalar(24.0)});
     EXPECT_EQ(sOnly.dims().rows(), 32u);
     EXPECT_EQ(S.dims().rows(), 24u);
     EXPECT_EQ(F.numel(), 24u);
@@ -92,13 +92,13 @@ TEST(AudioCppApiTest, MelSpectrogramDeltaAndCepstral)
     EXPECT_EQ(zf.dims().rows(), 8u);
 
     auto [c2, d2] = audio::mfcc<2>(sig, fs);
-    auto [c3, d3, dd3] = audio::gtcc<3>(sig, fs, Value::scalar(10.0));
+    auto [c3, d3, dd3] = audio::gtcc<3>(sig, fs, {Value::scalar(10.0)});
     EXPECT_EQ(c2.dims().cols(), 14u);
     EXPECT_EQ(d2.dims().cols(), 14u);
     EXPECT_EQ(c3.dims().cols(), 11u);
     EXPECT_EQ(d3.dims().cols(), 11u);
     EXPECT_EQ(dd3.dims().cols(), 11u);
-    EXPECT_THROW(audio::mfcc(sig, fs, Value::Empty), numkit::Error);
+    EXPECT_THROW(audio::mfcc(sig, fs, {Value::Empty}), numkit::Error);
 
     const Value cc = audio::cepstralCoefficients(
         S, {Value::fromString("NumCoeffs"), Value::scalar(8.0),

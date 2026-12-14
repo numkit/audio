@@ -50,22 +50,24 @@ NUMKIT_AUDIO_API void install(PluginContext &ctx);
 /// Computes \f$ m = 2595 \log_{10}\left(1 + \frac{f}{700}\right) \f$ elementwise across
 /// all elements of \p hz, preserving array dimensions.
 ///
-/// @param hz  Input frequency array in Hertz (real numeric array, any shape).
-/// @param mr  Memory resource for output allocation (`nullptr` for process default).
-/// @return    Same-shape `DOUBLE` array of mel-scale frequencies.
+/// @param hz    Input frequency array in Hertz (real numeric array, any shape).
+/// @param opts  Optional Name-Value pairs (`"MelStyle"`: `"oshaughnessy"` default or `"slaney"`).
+/// @param mr    Memory resource for output allocation (`nullptr` for process default).
+/// @return      Same-shape array of mel-scale frequencies preserving `SINGLE`/`DOUBLE` class.
 /// @see mel2hz, hz2bark, hz2erb, melSpectrogram
-[[nodiscard]] NUMKIT_AUDIO_API Value hz2mel(const Value &hz, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value hz2mel(const Value &hz, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @brief Convert mel-scale frequencies back to linear Hertz (O'Shaughnessy 1987).
 ///
 /// Computes \f$ f = 700 \left(10^{m / 2595} - 1\right) \f$ elementwise, preserving the
 /// shape of \p mel. Exact inverse of @ref hz2mel.
 ///
-/// @param mel  Input mel-scale frequency array (real numeric array, any shape).
-/// @param mr   Memory resource for output allocation (`nullptr` for process default).
-/// @return     Same-shape `DOUBLE` array of frequencies in Hertz.
+/// @param mel   Input mel-scale frequency array (real numeric array, any shape).
+/// @param opts  Optional Name-Value pairs (`"MelStyle"`: `"oshaughnessy"` default or `"slaney"`).
+/// @param mr    Memory resource for output allocation (`nullptr` for process default).
+/// @return      Same-shape array of frequencies in Hertz preserving `SINGLE`/`DOUBLE` class.
 /// @see hz2mel, bark2hz, erb2hz
-[[nodiscard]] NUMKIT_AUDIO_API Value mel2hz(const Value &mel, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value mel2hz(const Value &mel, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @brief Convert frequency in Hertz to the Bark critical-band scale (Traunmüller 1990).
 ///
@@ -352,48 +354,47 @@ template <keel::usize N> requires (N == 2u)
 
 // ── Mel spectrogram & delta ───────────────────────────────────────────────────
 
-/// @brief Compute mel-band power spectrogram (`S`) using an O'Shaughnessy mel filterbank.
+/// @brief Compute mel-band spectrogram (`S`) with configurable mel scale and filterbank options.
 ///
-/// Applies a periodic Hamming window (`round(0.03 * fs)` samples, `round(0.02 * fs)` overlap,
-/// `FFTLength = winLen`) and integrates power bins over `[0, fs/2]` across \p numBands
-/// bandwidth-normalized triangular mel filters.
+/// Applies a periodic Hamming window by default (`round(0.03 * fs)` samples, `round(0.02 * fs)` overlap,
+/// `FFTLength = winLen`) and integrates spectrum bins over `[0, fs/2]` across triangular mel filters.
 ///
 /// @code
-/// auto [S, F, T] = numkit::audio::melSpectrogram<3>(sig, Value::scalar(16000.0), Value::scalar(40.0));
+/// auto [S, F, T] = numkit::audio::melSpectrogram<3>(sig, Value::scalar(16000.0), {Value::scalar(40.0)});
 /// @endcode
 ///
-/// @param x         Real audio vector (`Samples × 1` or `1 × Samples`).
-/// @param fs        Finite positive sample rate in Hz (scalar).
-/// @param numBands  Optional positive integer number of mel bands (unset defaults to `32`).
-/// @param mr        Memory resource for output allocation (`nullptr` for process default).
-/// @return          `numBands × NumFrames` `DOUBLE` mel-band power matrix `S`.
-/// @throws numkit::Error  On non-positive/non-finite \p fs (`expectedPositive`) or non-integer/non-positive \p numBands.
+/// @param x     Real audio signal (`Samples × Channels` or row vector).
+/// @param fs    Finite positive sample rate in Hz (scalar).
+/// @param opts  Optional leading positional `numBands` and/or Name-Value pairs (`"Window"`, `"OverlapLength"`, `"FFTLength"`, `"NumBands"`, `"MelStyle"`, `"SpectrumType"`, `"ApplyLog"`, `"FilterBankNormalization"`, `"FilterBankDesignDomain"`, `"FrequencyRange"`, `"WindowNormalization"`).
+/// @param mr    Memory resource for output allocation (`nullptr` for process default).
+/// @return      `numBands × NumFrames` (or `× NumChannels`) mel-band spectrogram `S` preserving `SINGLE`/`DOUBLE`.
+/// @throws numkit::Error  On non-positive/non-finite \p fs (`expectedPositive`) or invalid options.
 /// @see mfcc, hz2mel, audioDelta
-[[nodiscard]] NUMKIT_AUDIO_API Value melSpectrogram(const Value &x, const Value &fs, const Value &numBands = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value melSpectrogram(const Value &x, const Value &fs, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @overload
 ///
-/// @param x         Real audio vector.
-/// @param fs        Finite positive sample rate in Hz.
-/// @param numBands  Optional positive integer number of mel bands (unset defaults to `32`).
-/// @param outs      Output slice filled up to its length (`S`, `F`, `T`): `S` (`numBands × NumFrames`),
-///                  `F` (`1 × numBands` band centers in Hz), `T` (`NumFrames × 1` frame centers in s).
-/// @param mr        Memory resource for output allocation (`nullptr` for process default).
-NUMKIT_AUDIO_API void melSpectrogram(const Value &x, const Value &fs, const Value &numBands, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+/// @param x     Real audio signal (`Samples × Channels` or row vector).
+/// @param fs    Finite positive sample rate in Hz.
+/// @param opts  Optional positional `numBands` and/or Name-Value pairs.
+/// @param outs  Output slice filled up to its length (`S`, `F`, `T`): `S` (`numBands × NumFrames × Channels`),
+///              `F` (`1 × numBands` band centers in Hz), `T` (`NumFrames × 1` frame centers in s).
+/// @param mr    Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_AUDIO_API void melSpectrogram(const Value &x, const Value &fs, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
 /// @overload
 ///
-/// @tparam N        Number of outputs (`2` returns `(S, F)`; `3` returns `(S, F, T)`).
-/// @param x         Real audio vector.
-/// @param fs        Finite positive sample rate in Hz.
-/// @param numBands  Optional positive integer number of mel bands (unset defaults to `32`).
-/// @param mr        Memory resource for output allocation (`nullptr` for process default).
-/// @return          `keel::Tuple` containing `(S, F)` or `(S, F, T)`.
+/// @tparam N    Number of outputs (`2` returns `(S, F)`; `3` returns `(S, F, T)`).
+/// @param x     Real audio signal (`Samples × Channels` or row vector).
+/// @param fs    Finite positive sample rate in Hz.
+/// @param opts  Optional positional `numBands` and/or Name-Value pairs.
+/// @param mr    Memory resource for output allocation (`nullptr` for process default).
+/// @return      `keel::Tuple` containing `(S, F)` or `(S, F, T)`.
 template <keel::usize N> requires (N == 2u || N == 3u)
-[[nodiscard]] inline ValueOut<N> melSpectrogram(const Value &x, const Value &fs, const Value &numBands = Value(), keel::Allocator *mr = nullptr)
+[[nodiscard]] inline ValueOut<N> melSpectrogram(const Value &x, const Value &fs, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr)
 {
     Value buf[N];
-    melSpectrogram(x, fs, numBands, keel::MutArrayRef<Value>(buf, N), mr);
+    melSpectrogram(x, fs, opts, keel::MutArrayRef<Value>(buf, N), mr);
     return moveValueOut<N>(buf);
 }
 
@@ -457,99 +458,97 @@ template <keel::usize N> requires (N == 2u)
 /// @see mfcc, gtcc, melSpectrogram
 [[nodiscard]] NUMKIT_AUDIO_API Value cepstralCoefficients(const Value &S, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
-/// @brief Compute Mel-Frequency Cepstral Coefficients (MFCC) from a 1-D audio signal.
+/// @brief Compute Mel-Frequency Cepstral Coefficients (MFCC) from an audio signal.
 ///
 /// Pipeline: periodic Hamming STFT (`0.03 * fs` window, `0.02 * fs` overlap) -> magnitude
 /// spectrum -> Slaney bandwidth-normalized mel filterbank -> `cepstralCoefficients` ->
-/// prepend unwindowed log frame energy to obtain `NumFrames × (numCoeffs + 1)`.
+/// optional unwindowed log frame energy (`"LogEnergy"`).
 ///
 /// @code
 /// auto [coeffs, delta, deltaDelta] = numkit::audio::mfcc<3>(sig, Value::scalar(16000.0));
 /// @endcode
 ///
-/// @param x          Real 1-D audio signal.
-/// @param fs         Finite positive sample rate in Hz (scalar).
-/// @param numCoeffs  Optional positive integer > 1 specifying cepstral count (unset defaults to `13`).
-/// @param mr         Memory resource for output allocation (`nullptr` for process default).
-/// @return           `NumFrames × (numCoeffs + 1)` `DOUBLE` matrix of MFCC features.
-/// @throws numkit::Error  On non-positive/non-finite \p fs (`expectedPositive`) or \p numCoeffs <= 1 (`BadN`).
+/// @param x     Real audio signal (`Samples × Channels` or row vector).
+/// @param fs    Finite positive sample rate in Hz (scalar).
+/// @param opts  Optional leading positional `numCoeffs` and/or Name-Value pairs (`"Window"`, `"OverlapLength"`, `"FFTLength"`, `"NumCoeffs"`, `"LogEnergy"`, `"Rectification"`, `"DeltaWindowLength"`).
+/// @param mr    Memory resource for output allocation (`nullptr` for process default).
+/// @return      `NumFrames × NumCols` (or `× NumChannels`) MFCC array preserving `SINGLE`/`DOUBLE`.
+/// @throws numkit::Error  On non-positive/non-finite \p fs (`expectedPositive`) or invalid options.
 /// @see gtcc, cepstralCoefficients, melSpectrogram, audioDelta
-[[nodiscard]] NUMKIT_AUDIO_API Value mfcc(const Value &x, const Value &fs, const Value &numCoeffs = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value mfcc(const Value &x, const Value &fs, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @overload
 ///
-/// @param x          Real 1-D audio signal.
-/// @param fs         Finite positive sample rate in Hz (scalar).
-/// @param numCoeffs  Optional positive integer > 1 (unset defaults to `13`).
-/// @param outs       Output slice receiving `coeffs`, and optionally `delta` and `deltaDelta`, each `NumFrames × (numCoeffs + 1)`.
-/// @param mr         Memory resource for output allocation (`nullptr` for process default).
-NUMKIT_AUDIO_API void mfcc(const Value &x, const Value &fs, const Value &numCoeffs, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+/// @param x     Real audio signal (`Samples × Channels` or row vector).
+/// @param fs    Finite positive sample rate in Hz (scalar).
+/// @param opts  Optional positional `numCoeffs` and/or Name-Value pairs.
+/// @param outs  Output slice receiving `coeffs`, optional `delta`, `deltaDelta`, and frame end locations `loc` (`NumFrames × 1`).
+/// @param mr    Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_AUDIO_API void mfcc(const Value &x, const Value &fs, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
 /// @overload
 ///
-/// @tparam N         Number of outputs (`2` returns `(coeffs, delta)`; `3` returns `(coeffs, delta, deltaDelta)`).
-/// @param x          Real 1-D audio signal.
-/// @param fs         Finite positive sample rate in Hz (scalar).
-/// @param numCoeffs  Optional positive integer > 1 (unset defaults to `13`).
-/// @param mr         Memory resource for output allocation (`nullptr` for process default).
-/// @return           `keel::Tuple` containing 2 or 3 matrices of shape `NumFrames × (numCoeffs + 1)`.
-template <keel::usize N> requires (N == 2u || N == 3u)
-[[nodiscard]] inline ValueOut<N> mfcc(const Value &x, const Value &fs, const Value &numCoeffs = Value(), keel::Allocator *mr = nullptr)
+/// @tparam N    Number of outputs (`2`, `3`, or `4`: `(coeffs, delta[, deltaDelta[, loc]])`).
+/// @param x     Real audio signal (`Samples × Channels` or row vector).
+/// @param fs    Finite positive sample rate in Hz (scalar).
+/// @param opts  Optional positional `numCoeffs` and/or Name-Value pairs.
+/// @param mr    Memory resource for output allocation (`nullptr` for process default).
+/// @return      `keel::Tuple` containing 2, 3, or 4 output arrays.
+template <keel::usize N> requires (N == 2u || N == 3u || N == 4u)
+[[nodiscard]] inline ValueOut<N> mfcc(const Value &x, const Value &fs, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr)
 {
     Value buf[N];
-    mfcc(x, fs, numCoeffs, keel::MutArrayRef<Value>(buf, N), mr);
+    mfcc(x, fs, opts, keel::MutArrayRef<Value>(buf, N), mr);
     return moveValueOut<N>(buf);
 }
 
-/// @brief Compute Gammatone Cepstral Coefficients (GTCC) from a 1-D audio signal.
+/// @brief Compute Gammatone Cepstral Coefficients (GTCC) from an audio signal.
 ///
-/// Uses the same STFT, log-rectified DCT-II, and appended log-energy stage as @ref mfcc,
-/// replacing the triangular mel filterbank with an ERB-spaced 4-stage cascaded Patterson-Holdsworth
-/// gammatone filterbank (Slaney 1993) over `[50 Hz, fs/2]`.
+/// Uses an ERB-spaced 4-stage cascaded Patterson-Holdsworth gammatone filterbank (Slaney 1993)
+/// over `"FrequencyRange"` (default `[50 Hz, fs/2]`) in frequency or time domain (`"FilterDomain"`).
 ///
-/// @param x          Real 1-D audio signal.
-/// @param fs         Finite positive sample rate in Hz (scalar).
-/// @param numCoeffs  Optional positive integer > 1 specifying cepstral count (unset defaults to `13`).
-/// @param mr         Memory resource for output allocation (`nullptr` for process default).
-/// @return           `NumFrames × (numCoeffs + 1)` `DOUBLE` matrix of GTCC features.
-/// @throws numkit::Error  On non-positive/non-finite \p fs (`expectedPositive`) or \p numCoeffs <= 1 (`BadN`).
+/// @param x     Real audio signal (`Samples × Channels` or row vector).
+/// @param fs    Finite positive sample rate in Hz (scalar).
+/// @param opts  Optional leading positional `numCoeffs` and/or Name-Value pairs (`"Window"`, `"OverlapLength"`, `"FFTLength"`, `"NumCoeffs"`, `"LogEnergy"`, `"Rectification"`, `"DeltaWindowLength"`, `"FrequencyRange"`, `"FilterDomain"`).
+/// @param mr    Memory resource for output allocation (`nullptr` for process default).
+/// @return      `NumFrames × NumCols` (or `× NumChannels`) GTCC array preserving `SINGLE`/`DOUBLE`.
+/// @throws numkit::Error  On non-positive/non-finite \p fs (`expectedPositive`) or invalid options.
 /// @see mfcc, cepstralCoefficients, hz2erb, audioDelta
-[[nodiscard]] NUMKIT_AUDIO_API Value gtcc(const Value &x, const Value &fs, const Value &numCoeffs = Value(), keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value gtcc(const Value &x, const Value &fs, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @overload
 ///
-/// @param x          Real 1-D audio signal.
-/// @param fs         Finite positive sample rate in Hz (scalar).
-/// @param numCoeffs  Optional positive integer > 1 (unset defaults to `13`).
-/// @param outs       Output slice receiving `coeffs`, and optionally `delta` and `deltaDelta`, each `NumFrames × (numCoeffs + 1)`.
-/// @param mr         Memory resource for output allocation (`nullptr` for process default).
-NUMKIT_AUDIO_API void gtcc(const Value &x, const Value &fs, const Value &numCoeffs, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+/// @param x     Real audio signal (`Samples × Channels` or row vector).
+/// @param fs    Finite positive sample rate in Hz (scalar).
+/// @param opts  Optional positional `numCoeffs` and/or Name-Value pairs.
+/// @param outs  Output slice receiving `coeffs`, optional `delta`, `deltaDelta`, and frame end locations `loc` (`NumFrames × 1`).
+/// @param mr    Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_AUDIO_API void gtcc(const Value &x, const Value &fs, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
 /// @overload
 ///
-/// @tparam N         Number of outputs (`2` returns `(coeffs, delta)`; `3` returns `(coeffs, delta, deltaDelta)`).
-/// @param x          Real 1-D audio signal.
-/// @param fs         Finite positive sample rate in Hz (scalar).
-/// @param numCoeffs  Optional positive integer > 1 (unset defaults to `13`).
-/// @param mr         Memory resource for output allocation (`nullptr` for process default).
-/// @return           `keel::Tuple` containing 2 or 3 matrices of shape `NumFrames × (numCoeffs + 1)`.
-template <keel::usize N> requires (N == 2u || N == 3u)
-[[nodiscard]] inline ValueOut<N> gtcc(const Value &x, const Value &fs, const Value &numCoeffs = Value(), keel::Allocator *mr = nullptr)
+/// @tparam N    Number of outputs (`2`, `3`, or `4`: `(coeffs, delta[, deltaDelta[, loc]])`).
+/// @param x     Real audio signal (`Samples × Channels` or row vector).
+/// @param fs    Finite positive sample rate in Hz (scalar).
+/// @param opts  Optional positional `numCoeffs` and/or Name-Value pairs.
+/// @param mr    Memory resource for output allocation (`nullptr` for process default).
+/// @return      `keel::Tuple` containing 2, 3, or 4 output arrays.
+template <keel::usize N> requires (N == 2u || N == 3u || N == 4u)
+[[nodiscard]] inline ValueOut<N> gtcc(const Value &x, const Value &fs, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr)
 {
     Value buf[N];
-    gtcc(x, fs, numCoeffs, keel::MutArrayRef<Value>(buf, N), mr);
+    gtcc(x, fs, opts, keel::MutArrayRef<Value>(buf, N), mr);
     return moveValueOut<N>(buf);
 }
 
 // ── Pitch & harmonics ─────────────────────────────────────────────────────────
 
-/// @brief Estimate fundamental frequency (`f0`) per frame of an audio signal.
+/// @brief Estimate fundamental frequency (`f0`) per frame and channel of an audio signal.
 ///
-/// Segments \p x into `0.052 * fs` frames (`0.042 * fs` overlap) and searches for pitch within
-/// `[50, 400]` Hz by default. Supported Name-Value pairs in \p opts:
-/// - `"Method"`: `"NCF"` (Normalized Cross-Correlation, default), `"CEP"` (Cepstrum),
-///   `"PEF"` (Pitch Estimation Filter), `"LHS"` (Log-Harmonic Summation), or `"SRH"` (Subharmonic Summation).
-/// - `"Range"`: finite real 2-element vector `[minHz, maxHz]` with `0 < minHz < maxHz`.
+/// Segments \p x into frames (`round(0.052 * fs)` window, `round(0.042 * fs)` overlap by default)
+/// and searches for pitch within `[50, 400]` Hz by default. Supported Name-Value pairs in \p opts:
+/// `"Method"` (`"NCF"`, `"CEP"`, `"PEF"`, `"LHS"`, `"SRH"`), `"Range"`, `"WindowLength"`,
+/// `"OverlapLength"`, and `"MedianFilterLength"`.
 ///
 /// @code
 /// Value f0 = numkit::audio::pitch(sig, Value::scalar(8000.0),
@@ -557,27 +556,53 @@ template <keel::usize N> requires (N == 2u || N == 3u)
 ///                                  Value::fromString("Range"), Value{60.0, 500.0}});
 /// @endcode
 ///
-/// @param x     Real 1-D audio signal.
+/// @param x     Real audio signal (`Samples × Channels` or row vector).
 /// @param fs    Finite positive sample rate in Hz (scalar).
-/// @param opts  Optional Name-Value pairs (`"Method"`, `"Range"`).
+/// @param opts  Optional Name-Value pairs (`"Method"`, `"Range"`, `"WindowLength"`, `"OverlapLength"`, `"MedianFilterLength"`).
 /// @param mr    Memory resource for output allocation (`nullptr` for process default).
-/// @return      `NumFrames × 1` `DOUBLE` column vector of estimated fundamental frequencies in Hz.
-/// @throws numkit::Error  On invalid \p fs (`expectedPositive`) or malformed `"Range"` (`BadRange`).
+/// @return      `NumFrames × NumChannels` `DOUBLE` matrix of estimated fundamental frequencies in Hz.
+/// @throws numkit::Error  On invalid \p fs (`expectedPositive`) or malformed options (`BadRange`, etc.).
 /// @see harmonicRatio, cepstralCoefficients
 [[nodiscard]] NUMKIT_AUDIO_API Value pitch(const Value &x, const Value &fs, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
+/// @overload
+///
+/// @param x     Real audio signal (`Samples × Channels` or row vector).
+/// @param fs    Finite positive sample rate in Hz (scalar).
+/// @param opts  Optional Name-Value pairs.
+/// @param outs  Output slice receiving `f0` (`NumFrames × NumChannels`) and optionally `loc` (`NumFrames × 1`).
+/// @param mr    Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_AUDIO_API void pitch(const Value &x, const Value &fs, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+
+/// @overload
+///
+/// @tparam N    Number of outputs (`2` returns `(f0, loc)`).
+/// @param x     Real audio signal (`Samples × Channels` or row vector).
+/// @param fs    Finite positive sample rate in Hz (scalar).
+/// @param opts  Optional Name-Value pairs.
+/// @param mr    Memory resource for output allocation (`nullptr` for process default).
+/// @return      `keel::Tuple` containing `(f0, loc)`.
+template <keel::usize N> requires (N == 2u)
+[[nodiscard]] inline ValueOut<N> pitch(const Value &x, const Value &fs, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr)
+{
+    Value buf[N];
+    pitch(x, fs, opts, keel::MutArrayRef<Value>(buf, N), mr);
+    return moveValueOut<N>(buf);
+}
+
 /// @brief Compute per-frame harmonic-to-total-energy ratio of an audio signal.
 ///
-/// Segments \p x into `0.03 * fs` frames (`0.02 * fs` overlap) and computes the normalized
-/// maximum autocorrelation peak in `[0, 1]` representing voiced/harmonic content per frame.
+/// Segments \p x into `0.03 * fs` frames (`0.02 * fs` overlap by default) and computes the
+/// normalized autocorrelation peak in `[0, 1]` per frame and channel.
 ///
-/// @param x   Real 1-D audio signal.
-/// @param fs  Finite positive sample rate in Hz (scalar).
-/// @param mr  Memory resource for output allocation (`nullptr` for process default).
-/// @return    `NumFrames × 1` `DOUBLE` column vector of harmonic ratios.
-/// @throws numkit::Error  On non-positive or non-finite \p fs (`expectedPositive`).
+/// @param x     Real audio signal (`Samples × Channels` or row vector).
+/// @param fs    Finite positive sample rate in Hz (scalar).
+/// @param opts  Optional Name-Value pairs (`"Window"`, `"OverlapLength"`).
+/// @param mr    Memory resource for output allocation (`nullptr` for process default).
+/// @return      `NumFrames × NumChannels` harmonic ratio matrix preserving `SINGLE`/`DOUBLE`.
+/// @throws numkit::Error  On non-positive or non-finite \p fs (`expectedPositive`) or invalid options.
 /// @see pitch, spectralFlatness
-[[nodiscard]] NUMKIT_AUDIO_API Value harmonicRatio(const Value &x, const Value &fs, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_AUDIO_API Value harmonicRatio(const Value &x, const Value &fs, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 // ── Audio & MIDI file I/O ─────────────────────────────────────────────────────
 
@@ -717,6 +742,17 @@ NUMKIT_AUDIO_API void midiwrite(const Value &filename, const Value &notes, const
 /// @throws numkit::Error  On missing file (`fileNotFound`) or invalid/unsupported MIDI stream (`midi`).
 /// @see midiread, midiwrite
 [[nodiscard]] NUMKIT_AUDIO_API Value midiinfo(const Value &filename, const FsContext *fs = nullptr, keel::Allocator *mr = nullptr);
+
+/// @brief Create a MIDI control state descriptor with quantized initial values.
+///
+/// Accepts optional positional `controlNumbers` and `initialValues`, followed by Name-Value
+/// pairs `"OutputMode"` (`"normalized"` default or `"rawmidi"`) and optional `"MIDIDevice"`.
+///
+/// @param opts  Optional positional `controlNumbers`, `initialValues`, and Name-Value pairs (`"OutputMode"`, `"MIDIDevice"`).
+/// @param mr    Memory resource for output struct allocation (`nullptr` for process default).
+/// @return      MIDI control descriptor struct consumable by @ref midiread.
+/// @see midiread, midiwrite, midiinfo
+[[nodiscard]] NUMKIT_AUDIO_API Value midicontrols(keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @}
 } // namespace numkit::audio

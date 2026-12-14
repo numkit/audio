@@ -30,6 +30,7 @@ struct StftOptions {
     Value OverlapLength;
     Value FFTLength;
     Value Range;
+    bool magnitude = false;
 };
 
 struct InputData {
@@ -44,8 +45,15 @@ struct InputData {
 StftOptions parseStftOptions(keel::ArrayRef<Value> opts,
                              keel::usize baseArgIdx,
                              const char *fn,
+                             bool defaultMagnitude,
                              keel::f64 *thresholdOut = nullptr)
 {
+    enum class SpectrumKind { Power, Magnitude };
+    static constexpr argcheck::EnumChoice<SpectrumKind> kSpectrumChoices[] = {
+        {"power", SpectrumKind::Power},
+        {"magnitude", SpectrumKind::Magnitude},
+    };
+    SpectrumKind specKind = defaultMagnitude ? SpectrumKind::Magnitude : SpectrumKind::Power;
     StftOptions stft;
     argcheck::ArgParser parser(opts, fn, baseArgIdx + 1u);
     parser.unknownTag("TooManyInputs");
@@ -55,6 +63,7 @@ StftOptions parseStftOptions(keel::ArrayRef<Value> opts,
             argcheck::optValue(stft.OverlapLength, "OverlapLength"),
             argcheck::optValue(stft.FFTLength, "FFTLength"),
             argcheck::optValue(stft.Range, "Range"),
+            argcheck::optEnum(specKind, "SpectrumType", kSpectrumChoices).tag("spectrumType"),
             argcheck::optReal(*thresholdOut, "Threshold")
         );
     } else {
@@ -62,9 +71,11 @@ StftOptions parseStftOptions(keel::ArrayRef<Value> opts,
             argcheck::optValue(stft.Window, "Window"),
             argcheck::optValue(stft.OverlapLength, "OverlapLength"),
             argcheck::optValue(stft.FFTLength, "FFTLength"),
-            argcheck::optValue(stft.Range, "Range")
+            argcheck::optValue(stft.Range, "Range"),
+            argcheck::optEnum(specKind, "SpectrumType", kSpectrumChoices).tag("spectrumType")
         );
     }
+    stft.magnitude = (specKind == SpectrumKind::Magnitude);
     return stft;
 }
 
@@ -252,25 +263,26 @@ Value runBatchDescriptor(keel::Allocator *mr, const InputData &d, BatchFn &&call
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto xv = d.X.viewDouble(scratch);
     if (d.wantSingle) {
-        (void)callBatch(xv, mBins, nFrames, nChan,
+        keel::discard(callBatch(xv, mBins, nFrames, nChan,
                         keel::MutMatRef<keel::f32>(
                             keel::MutArrayRef<keel::f32>(out.singleDataMut(), nFrames * nChan),
-                            nFrames, nChan));
+                            nFrames, nChan)));
     } else {
-        (void)callBatch(xv, mBins, nFrames, nChan,
+        keel::discard(callBatch(xv, mBins, nFrames, nChan,
                         keel::MutMatRef<keel::f64>(
                             keel::MutArrayRef<keel::f64>(out.doubleDataMut(), nFrames * nChan),
-                            nFrames, nChan));
+                            nFrames, nChan)));
     }
     return out;
 }
 
 Value runFreqDescriptor(const Value &x, const Value &f, keel::ArrayRef<Value> opts,
                         keel::Allocator *mr, const char *fnName,
-                        stem::audio::SpectralFreqMetric metric)
+                        stem::audio::SpectralFreqMetric metric,
+                        bool defaultMagnitude = false)
 {
-    const StftOptions stft = parseStftOptions(opts, 2u, fnName);
-    const InputData d = prepareInput(mr, x, f, false, fnName, stft);
+    const StftOptions stft = parseStftOptions(opts, 2u, fnName, defaultMagnitude);
+    const InputData d = prepareInput(mr, x, f, stft.magnitude, fnName, stft);
     const keel::f64 *fd = d.F.doubleData();
     return runBatchDescriptor(mr, d, [metric, fd](const keel::ArrayRef<keel::f64> xv,
                                                   keel::usize mBins,
@@ -284,10 +296,11 @@ Value runFreqDescriptor(const Value &x, const Value &f, keel::ArrayRef<Value> op
 
 Value runMagDescriptor(const Value &x, const Value &f, keel::ArrayRef<Value> opts,
                        keel::Allocator *mr, const char *fnName,
-                       stem::audio::SpectralMagMetric metric)
+                       stem::audio::SpectralMagMetric metric,
+                       bool defaultMagnitude = false)
 {
-    const StftOptions stft = parseStftOptions(opts, 2u, fnName);
-    const InputData d = prepareInput(mr, x, f, false, fnName, stft);
+    const StftOptions stft = parseStftOptions(opts, 2u, fnName, defaultMagnitude);
+    const InputData d = prepareInput(mr, x, f, stft.magnitude, fnName, stft);
     return runBatchDescriptor(mr, d, [metric](const keel::ArrayRef<keel::f64> xv,
                                               keel::usize mBins,
                                               keel::usize nFrames,
@@ -312,7 +325,7 @@ Value spectralSpread(const Value &x, const Value &f, keel::ArrayRef<Value> opts,
 
 Value spectralSlope(const Value &x, const Value &f, keel::ArrayRef<Value> opts, keel::Allocator *mr)
 {
-    return runFreqDescriptor(x, f, opts, mr, "spectralSlope", stem::audio::SpectralFreqMetric::Slope);
+    return runFreqDescriptor(x, f, opts, mr, "spectralSlope", stem::audio::SpectralFreqMetric::Slope, true);
 }
 
 Value spectralKurtosis(const Value &x, const Value &f, keel::ArrayRef<Value> opts, keel::Allocator *mr)
@@ -327,7 +340,7 @@ Value spectralSkewness(const Value &x, const Value &f, keel::ArrayRef<Value> opt
 
 Value spectralDecrease(const Value &x, const Value &f, keel::ArrayRef<Value> opts, keel::Allocator *mr)
 {
-    return runMagDescriptor(x, f, opts, mr, "spectralDecrease", stem::audio::SpectralMagMetric::Decrease);
+    return runMagDescriptor(x, f, opts, mr, "spectralDecrease", stem::audio::SpectralMagMetric::Decrease, true);
 }
 
 Value spectralCrest(const Value &x, const Value &f, keel::ArrayRef<Value> opts, keel::Allocator *mr)
@@ -351,8 +364,14 @@ Value spectralRolloffPoint(const Value &x, const Value &f, keel::ArrayRef<Value>
     argcheck::ArgParser parser(opts, "spectralRolloffPoint", 3u);
     parser.optionalPositionalReal(pct, "Threshold");
     const StftOptions stft = parseStftOptions(opts.slice(parser.pos()), 2u + parser.pos(),
-                                              "spectralRolloffPoint", &pct);
-    const InputData d = prepareInput(mr, x, f, false, "spectralRolloffPoint", stft);
+                                              "spectralRolloffPoint", false, &pct);
+    if (!keel::is_finite(pct) || pct < 0.0 || pct > 1.0)
+        throw Error("spectralRolloffPoint: Threshold must be a finite scalar in [0, 1].",
+                    0, 0, "spectralRolloffPoint", "", "numkit:spectralRolloffPoint:badThreshold");
+    InputData d = prepareInput(mr, x, f, stft.magnitude, "spectralRolloffPoint", stft);
+    if (!d.isTime) {
+        d.wantSingle = (f.type() == ValueType::SINGLE);
+    }
     const keel::f64 *fd = d.F.doubleData();
     return runBatchDescriptor(mr, d, [fd, pct](const keel::ArrayRef<keel::f64> xv,
                                                keel::usize mBins,
@@ -443,14 +462,14 @@ void spectralFlux(const Value &x, const Value &f, keel::ArrayRef<Value> opts,
                               : keel::MutMatRef<keel::f64>{};
 
     if (d.X.isComplex()) {
-        (void)stem::audio::spectral_flux_batch(
+        keel::discard(stem::audio::spectral_flux_batch(
             d.X.viewComplex(scratch),
             mBins, nFrames, nChan, p, icRef,
-            keel::MutMatRef<keel::f64>(fluxBuf.as_mut_ref(), nFrames, nChan), fcMat);
+            keel::MutMatRef<keel::f64>(fluxBuf.as_mut_ref(), nFrames, nChan), fcMat));
     } else {
-        (void)stem::audio::spectral_flux_batch(
+        keel::discard(stem::audio::spectral_flux_batch(
             d.X.viewDouble(scratch), mBins, nFrames, nChan, p, icRef,
-            keel::MutMatRef<keel::f64>(fluxBuf.as_mut_ref(), nFrames, nChan), fcMat);
+            keel::MutMatRef<keel::f64>(fluxBuf.as_mut_ref(), nFrames, nChan), fcMat));
     }
 
     if (!outs.empty()) {
