@@ -7,6 +7,7 @@
 #include <numkit/value/error.hpp>
 #include <numkit/value/subscripts.hpp>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/struct_ops.hpp>
 
 #include "test_vfs.hpp"
 
@@ -132,8 +133,8 @@ TEST(AudioCppApiTest, EngineFreeFsAudioAndMidiRoundtrip)
 
     audio::audiowrite(wavPath, sig, fs, {}, &fsCtx);
     const Value info = audio::audioinfo(wavPath, &fsCtx);
-    EXPECT_DOUBLE_EQ(info.field("SampleRate").toScalar(), 8000.0);
-    EXPECT_DOUBLE_EQ(info.field("NumChannels").toScalar(), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::structs::field(info, "SampleRate").toScalar(), 8000.0);
+    EXPECT_DOUBLE_EQ(numkit::structs::field(info, "NumChannels").toScalar(), 1.0);
 
     auto [yBack, srBack] = audio::audioread<2>(wavPath, Value(), Value(), &fsCtx);
     EXPECT_DOUBLE_EQ(srBack.toScalar(), 8000.0);
@@ -150,10 +151,10 @@ TEST(AudioCppApiTest, EngineFreeFsAudioAndMidiRoundtrip)
     audio::midiwrite(midPath, notes, Value(), Value(), &fsCtx);
 
     const Value mInfo = audio::midiinfo(midPath, &fsCtx);
-    EXPECT_DOUBLE_EQ(mInfo.field("TotalNotes").toScalar(), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::structs::field(mInfo, "TotalNotes").toScalar(), 1.0);
 
     auto [mNotes, mInfo2] = audio::midiread<2>(midPath, &fsCtx);
     EXPECT_EQ(mNotes.dims().rows(), 1u);
     EXPECT_DOUBLE_EQ(mNotes.doubleData()[2], 69.0);
-    EXPECT_DOUBLE_EQ(mInfo2.field("TotalNotes").toScalar(), 1.0);
+    EXPECT_DOUBLE_EQ(numkit::structs::field(mInfo2, "TotalNotes").toScalar(), 1.0);
 }

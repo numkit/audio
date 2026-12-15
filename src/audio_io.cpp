@@ -24,6 +24,7 @@
 #include <numkit/value/value.hpp>
 #include <numkit/value/value_type.hpp>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/struct_ops.hpp>
 
 namespace numkit::audio {
 
@@ -45,14 +46,14 @@ keel::String lowerExtension(keel::StringRef path)
 
 Value midiInfoStruct(const keel::audiofile::MidiInfo &ki, keel::Allocator *mr)
 {
-    Value s = Value::structure(mr);
-    s.field("Format") = Value::scalar(keel::as<keel::f64>(ki.format), mr);
-    s.field("NumTracks") = Value::scalar(keel::as<keel::f64>(ki.num_tracks), mr);
-    s.field("TicksPerQuarterNote") = Value::scalar(keel::as<keel::f64>(ki.ticks_per_quarter_note), mr);
-    s.field("InitialTempoBpm") = Value::scalar(ki.initial_tempo_bpm, mr);
-    s.field("Duration") = Value::scalar(ki.duration_sec, mr);
-    s.field("TotalNotes") = Value::scalar(keel::as<keel::f64>(ki.total_notes), mr);
-    s.field("TrackName") = Value::fromString(ki.track_name.as_ref(), mr);
+    Value s = structs::create(mr);
+    structs::fieldMut(s, "Format") = Value::scalar(keel::as<keel::f64>(ki.format), mr);
+    structs::fieldMut(s, "NumTracks") = Value::scalar(keel::as<keel::f64>(ki.num_tracks), mr);
+    structs::fieldMut(s, "TicksPerQuarterNote") = Value::scalar(keel::as<keel::f64>(ki.ticks_per_quarter_note), mr);
+    structs::fieldMut(s, "InitialTempoBpm") = Value::scalar(ki.initial_tempo_bpm, mr);
+    structs::fieldMut(s, "Duration") = Value::scalar(ki.duration_sec, mr);
+    structs::fieldMut(s, "TotalNotes") = Value::scalar(keel::as<keel::f64>(ki.total_notes), mr);
+    structs::fieldMut(s, "TrackName") = Value::fromString(ki.track_name.as_ref(), mr);
     return s;
 }
 
@@ -317,30 +318,30 @@ Value audioinfo(const Value &filename, const FsContext *fs, keel::Allocator *mr)
                     0, 0, "audioinfo", "", "numkit:audioinfo:header");
 
     const keel::audiofile::AudioInfo &ki = res.value().info;
-    Value s = Value::structure(mr);
-    s.field("Filename") = Value::fromString(path.as_ref(), mr);
-    s.field("CompressionMethod") = Value::fromString(ki.compression_method.as_ref(), mr);
-    s.field("NumChannels") = Value::scalar(keel::as<keel::f64>(ki.channels), mr);
-    s.field("SampleRate") = Value::scalar(ki.sample_rate, mr);
-    s.field("TotalSamples") = Value::scalar(keel::as<keel::f64>(ki.total_frames), mr);
-    s.field("Duration") = Value::scalar(ki.duration_sec, mr);
-    s.field("BitsPerSample") = Value::scalar(keel::as<keel::f64>(ki.bits_per_sample), mr);
-    s.field("BitRate") = Value::scalar(keel::as<keel::f64>(ki.bit_rate_kbps), mr);
-    s.field("Title") = Value::fromString(ki.metadata.title.as_ref(), mr);
-    s.field("Artist") = Value::fromString(ki.metadata.artist.as_ref(), mr);
-    s.field("Comment") = Value::fromString(ki.metadata.comment.as_ref(), mr);
+    Value s = structs::create(mr);
+    structs::fieldMut(s, "Filename") = Value::fromString(path.as_ref(), mr);
+    structs::fieldMut(s, "CompressionMethod") = Value::fromString(ki.compression_method.as_ref(), mr);
+    structs::fieldMut(s, "NumChannels") = Value::scalar(keel::as<keel::f64>(ki.channels), mr);
+    structs::fieldMut(s, "SampleRate") = Value::scalar(ki.sample_rate, mr);
+    structs::fieldMut(s, "TotalSamples") = Value::scalar(keel::as<keel::f64>(ki.total_frames), mr);
+    structs::fieldMut(s, "Duration") = Value::scalar(ki.duration_sec, mr);
+    structs::fieldMut(s, "BitsPerSample") = Value::scalar(keel::as<keel::f64>(ki.bits_per_sample), mr);
+    structs::fieldMut(s, "BitRate") = Value::scalar(keel::as<keel::f64>(ki.bit_rate_kbps), mr);
+    structs::fieldMut(s, "Title") = Value::fromString(ki.metadata.title.as_ref(), mr);
+    structs::fieldMut(s, "Artist") = Value::fromString(ki.metadata.artist.as_ref(), mr);
+    structs::fieldMut(s, "Comment") = Value::fromString(ki.metadata.comment.as_ref(), mr);
     return s;
 }
 
 void midiread(const Value &filename, const FsContext *fs,
               keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    if (filename.isStruct() && filename.hasField("__nk_midicontrols__")) {
+    if (filename.isStruct() && structs::hasField(filename, "__nk_midicontrols__")) {
         if (outs.size() > 1u)
             throw Error("midiread: too many output arguments for midicontrols.",
                         0, 0, "midiread", "", "numkit:midiread:maxargout");
         if (!outs.empty()) {
-            outs[0] = filename.field("Values");
+            outs[0] = structs::field(filename, "Values");
         }
         return;
     }
@@ -505,11 +506,11 @@ Value midicontrols(keel::ArrayRef<Value> opts, keel::Allocator *mr)
     keel::discard(stem::audio::quantize_midi_control_values(
         initRef, rawmidi, quantBuf.as_mut_ref()));
 
-    Value st = Value::structure(mr);
-    st.field("__nk_midicontrols__") = Value::scalar(1.0, mr);
-    st.field("Controls") = hasCtrls ? *ctrlPos : Value::matrix(0u, 0u, ValueType::DOUBLE, mr);
-    st.field("Values") = fromBuffer(Dims{1u, nCtrl}, quantBuf.as_ref(), ValueType::DOUBLE, mr);
-    st.field("OutputMode") = Value::fromString(rawmidi ? "rawmidi" : "normalized", mr);
+    Value st = structs::create(mr);
+    structs::fieldMut(st, "__nk_midicontrols__") = Value::scalar(1.0, mr);
+    structs::fieldMut(st, "Controls") = hasCtrls ? *ctrlPos : Value::matrix(0u, 0u, ValueType::DOUBLE, mr);
+    structs::fieldMut(st, "Values") = fromBuffer(Dims{1u, nCtrl}, quantBuf.as_ref(), ValueType::DOUBLE, mr);
+    structs::fieldMut(st, "OutputMode") = Value::fromString(rawmidi ? "rawmidi" : "normalized", mr);
     return st;
 }
 
