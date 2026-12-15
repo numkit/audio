@@ -25,7 +25,7 @@ TEST_F(AiffAuMidiCodecTest, AiffPcm16And24RoundTrip) {
     const double Fs = 48000.0;
 
     Value y = Value::matrix(N, 2, ValueType::DOUBLE);
-    double *p = y.doubleDataMut();
+    double *p = y.dataMut<keel::f64>();
     for (keel::usize i = 0; i < N; ++i) {
         p[0 * N + i] = 0.7 * keel::sin(2.0 * 3.1415926535 * 300.0 * i / Fs);
         p[1 * N + i] = 0.4 * keel::sin(2.0 * 3.1415926535 * 600.0 * i / Fs);
@@ -48,7 +48,7 @@ TEST_F(AiffAuMidiCodecTest, AiffPcm16And24RoundTrip) {
     EXPECT_EQ(decoded.dims().rows(), N);
     EXPECT_EQ(decoded.dims().cols(), 2u);
 
-    const double *dec = decoded.doubleData();
+    const double *dec = decoded.data<keel::f64>();
     for (keel::usize i = 0; i < N; ++i) {
         EXPECT_NEAR(dec[0 * N + i], p[0 * N + i], 0.001);
         EXPECT_NEAR(dec[1 * N + i], p[1 * N + i], 0.001);
@@ -60,7 +60,7 @@ TEST_F(AiffAuMidiCodecTest, AuLinearPcmRoundTrip) {
     const double Fs = 16000.0;
 
     Value y = Value::matrix(N, 1, ValueType::DOUBLE);
-    double *p = y.doubleDataMut();
+    double *p = y.dataMut<keel::f64>();
     for (keel::usize i = 0; i < N; ++i) {
         p[i] = 0.6 * keel::sin(2.0 * 3.1415926535 * 1000.0 * i / Fs);
     }
@@ -76,7 +76,7 @@ TEST_F(AiffAuMidiCodecTest, AuLinearPcmRoundTrip) {
     engine_.eval("[dec, fs_out] = audioread('memfs:test.au');");
     EXPECT_DOUBLE_EQ(engine_.eval("fs_out").toScalar(), 16000.0);
     Value decoded = engine_.eval("dec");
-    const double *dec = decoded.doubleData();
+    const double *dec = decoded.data<keel::f64>();
     for (keel::usize i = 0; i < N; ++i) {
         EXPECT_NEAR(dec[i], p[i], 0.001);
     }
@@ -84,7 +84,7 @@ TEST_F(AiffAuMidiCodecTest, AuLinearPcmRoundTrip) {
 
 TEST_F(AiffAuMidiCodecTest, MidiNoteMatrixRoundTrip) {
     Value notes = Value::matrix(3, 6, ValueType::DOUBLE);
-    double *p = notes.doubleDataMut();
+    double *p = notes.dataMut<keel::f64>();
     const keel::usize N = 3;
 
     p[0 * N + 0] = 1; p[0 * N + 1] = 1; p[0 * N + 2] = 1;
@@ -107,7 +107,7 @@ TEST_F(AiffAuMidiCodecTest, MidiNoteMatrixRoundTrip) {
     EXPECT_EQ(readNotes.dims().rows(), 3u);
     EXPECT_EQ(readNotes.dims().cols(), 6u);
 
-    const double *rn = readNotes.doubleData();
+    const double *rn = readNotes.data<keel::f64>();
     for (keel::usize i = 0; i < 3; ++i) {
         EXPECT_EQ(rn[2 * N + i], p[2 * N + i]);
         EXPECT_EQ(rn[3 * N + i], p[3 * N + i]);

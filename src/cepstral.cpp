@@ -20,6 +20,7 @@
 #include <numkit/value/value.hpp>
 #include <numkit/value/value_type.hpp>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::audio {
 
@@ -128,7 +129,7 @@ void runCepstralPipe(const Value &x,
         argcheck::requireRealFloat(winVal, fnName, "Window", 3,
                                    argcheck::Attr::NonemptyVector | argcheck::Attr::Finite, wv);
         winLen = winVal.numel();
-        cepOpts.window = winVal.viewDouble(scratch);
+        cepOpts.window = coerce::viewDouble(winVal, scratch);
     }
     if (winLen == 0u)
         throw Error(keel::format("{}: Window length must be at least 1.", fnName),
@@ -192,13 +193,13 @@ void runCepstralPipe(const Value &x,
     Value locVal = wantLoc ? Value::matrix(numFrames, 1u, ValueType::DOUBLE, mr) : Value();
 
     keel::discard(pipeFn(
-        keel::MatRef<keel::f64>(x.viewDouble(scratch), numSamples, numChan), fs, cepOpts,
+        keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), numSamples, numChan), fs, cepOpts,
         keel::MutVolRef<keel::f64>(cBuf.as_mut_ref(), numFrames, cols, numChan),
         wantDelta ? keel::MutVolRef<keel::f64>(dBuf.as_mut_ref(), numFrames, cols, numChan)
                   : keel::MutVolRef<keel::f64>{},
         wantDeltaDelta ? keel::MutVolRef<keel::f64>(ddBuf.as_mut_ref(), numFrames, cols, numChan)
                        : keel::MutVolRef<keel::f64>{},
-        wantLoc ? keel::MutArrayRef<keel::f64>(locVal.doubleDataMut(), numFrames)
+        wantLoc ? keel::MutArrayRef<keel::f64>(locVal.dataMut<keel::f64>(), numFrames)
                 : keel::MutArrayRef<keel::f64>{},
         scratch.allocator()));
 
@@ -250,18 +251,18 @@ Value cepstralCoefficients(const Value &S, keel::ArrayRef<Value> opts, keel::All
 
     if (wantSingle) {
         keel::discard(stem::audio::cepstral_coefficients(
-            keel::VolRef<keel::f32>(keel::ArrayRef<keel::f32>(S.singleData(), S.numel()),
+            keel::VolRef<keel::f32>(keel::ArrayRef<keel::f32>(S.data<keel::f32>(), S.numel()),
                                     l, pageFrames, numPages),
             kOut, rect,
-            keel::MutVolRef<keel::f32>(keel::MutArrayRef<keel::f32>(out.singleDataMut(), out.numel()),
+            keel::MutVolRef<keel::f32>(keel::MutArrayRef<keel::f32>(out.dataMut<keel::f32>(), out.numel()),
                                        pageFrames, kOut, numPages),
             mr));
     } else {
         keel::discard(stem::audio::cepstral_coefficients(
-            keel::VolRef<keel::f64>(keel::ArrayRef<keel::f64>(S.doubleData(), S.numel()),
+            keel::VolRef<keel::f64>(keel::ArrayRef<keel::f64>(S.data<keel::f64>(), S.numel()),
                                     l, pageFrames, numPages),
             kOut, rect,
-            keel::MutVolRef<keel::f64>(keel::MutArrayRef<keel::f64>(out.doubleDataMut(), out.numel()),
+            keel::MutVolRef<keel::f64>(keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), out.numel()),
                                        pageFrames, kOut, numPages),
             mr));
     }

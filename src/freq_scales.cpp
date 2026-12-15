@@ -15,6 +15,7 @@
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::audio {
 
@@ -51,9 +52,9 @@ Value applyScaleBatch(const Value &x, const char *fnName, keel::Allocator *mr,
     if (n > 0u) {
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         if (wantSingle) {
-            keel::discard(fn32(x.viewSingle(scratch), keel::MutArrayRef<keel::f32>(out.singleDataMut(), n)));
+            keel::discard(fn32(coerce::viewSingle(x, scratch), keel::MutArrayRef<keel::f32>(out.dataMut<keel::f32>(), n)));
         } else {
-            keel::discard(fn64(x.viewDouble(scratch), keel::MutArrayRef<keel::f64>(out.doubleDataMut(), n)));
+            keel::discard(fn64(coerce::viewDouble(x, scratch), keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), n)));
         }
     }
     return out;
@@ -70,9 +71,9 @@ Value applyMelBatch(const Value &x, keel::ArrayRef<Value> opts, const char *fnNa
     if (n > 0u) {
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         if (wantSingle) {
-            keel::discard(fn32(x.viewSingle(scratch), style, keel::MutArrayRef<keel::f32>(out.singleDataMut(), n)));
+            keel::discard(fn32(coerce::viewSingle(x, scratch), style, keel::MutArrayRef<keel::f32>(out.dataMut<keel::f32>(), n)));
         } else {
-            keel::discard(fn64(x.viewDouble(scratch), style, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), n)));
+            keel::discard(fn64(coerce::viewDouble(x, scratch), style, keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), n)));
         }
     }
     return out;
@@ -97,8 +98,8 @@ Value applyLoudnessBatch(const Value &x, const Value &standard, const char *fnNa
     if (n > 0u) {
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         const keel::Error err = wantSingle
-            ? fn32(x.viewSingle(scratch), iso532_2, keel::MutArrayRef<keel::f32>(out.singleDataMut(), n), mr)
-            : fn64(x.viewDouble(scratch), iso532_2, keel::MutArrayRef<keel::f64>(out.doubleDataMut(), n), mr);
+            ? fn32(coerce::viewSingle(x, scratch), iso532_2, keel::MutArrayRef<keel::f32>(out.dataMut<keel::f32>(), n), mr)
+            : fn64(coerce::viewDouble(x, scratch), iso532_2, keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), n), mr);
         if (!err.is_ok()) {
             throw Error(keel::format("{}: loudness input must be finite and nonnegative.", fnName),
                         0, 0, fnName, "", keel::format("numkit:{}:expectedNonnegative", fnName));

@@ -66,12 +66,12 @@ TEST(AudioCppApiTest, SpectralDescriptorsAndFluxMultiOutput)
 
     // Frequency-domain 2-output spectralFlux
     Value F = Value::matrix(3u, 1u);
-    F.doubleDataMut()[0] = 100.0;
-    F.doubleDataMut()[1] = 200.0;
-    F.doubleDataMut()[2] = 300.0;
+    F.dataMut<keel::f64>()[0] = 100.0;
+    F.dataMut<keel::f64>()[1] = 200.0;
+    F.dataMut<keel::f64>()[2] = 300.0;
     Value X = Value::matrix(3u, 2u);
-    X.doubleDataMut()[0] = 1.0; X.doubleDataMut()[1] = 2.0; X.doubleDataMut()[2] = 3.0;
-    X.doubleDataMut()[3] = 2.0; X.doubleDataMut()[4] = 3.0; X.doubleDataMut()[5] = 4.0;
+    X.dataMut<keel::f64>()[0] = 1.0; X.dataMut<keel::f64>()[1] = 2.0; X.dataMut<keel::f64>()[2] = 3.0;
+    X.dataMut<keel::f64>()[3] = 2.0; X.dataMut<keel::f64>()[4] = 3.0; X.dataMut<keel::f64>()[5] = 4.0;
     auto [flux2, fc] = audio::spectralFlux<2>(X, F);
     EXPECT_EQ(flux2.dims().cols(), 1u);
     EXPECT_EQ(fc.dims().rows(), 3u);
@@ -141,12 +141,12 @@ TEST(AudioCppApiTest, EngineFreeFsAudioAndMidiRoundtrip)
     EXPECT_EQ(yBack.numel(), sig.numel());
 
     Value notes = Value::matrix(1u, 6u);
-    notes.doubleDataMut()[0] = 1.0;
-    notes.doubleDataMut()[1] = 1.0;
-    notes.doubleDataMut()[2] = 69.0;
-    notes.doubleDataMut()[3] = 100.0;
-    notes.doubleDataMut()[4] = 0.0;
-    notes.doubleDataMut()[5] = 0.5;
+    notes.dataMut<keel::f64>()[0] = 1.0;
+    notes.dataMut<keel::f64>()[1] = 1.0;
+    notes.dataMut<keel::f64>()[2] = 69.0;
+    notes.dataMut<keel::f64>()[3] = 100.0;
+    notes.dataMut<keel::f64>()[4] = 0.0;
+    notes.dataMut<keel::f64>()[5] = 0.5;
     const Value midPath = Value::fromString("memfs:/melody.mid");
     audio::midiwrite(midPath, notes, Value(), Value(), &fsCtx);
 
@@ -155,6 +155,6 @@ TEST(AudioCppApiTest, EngineFreeFsAudioAndMidiRoundtrip)
 
     auto [mNotes, mInfo2] = audio::midiread<2>(midPath, &fsCtx);
     EXPECT_EQ(mNotes.dims().rows(), 1u);
-    EXPECT_DOUBLE_EQ(mNotes.doubleData()[2], 69.0);
+    EXPECT_DOUBLE_EQ(mNotes.data<keel::f64>()[2], 69.0);
     EXPECT_DOUBLE_EQ(numkit::structs::field(mInfo2, "TotalNotes").toScalar(), 1.0);
 }

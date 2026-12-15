@@ -18,6 +18,7 @@
 #include <numkit/value/value.hpp>
 #include <numkit/value/value_type.hpp>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::audio {
 
@@ -104,11 +105,11 @@ void pitch(const Value &x, const Value &fsVal, keel::ArrayRef<Value> opts,
     Value out = Value::matrix(numFrames, numChan, ValueType::DOUBLE, mr);
     Value locVal = wantLoc ? Value::matrix(numFrames, 1u, ValueType::DOUBLE, mr) : Value();
     const auto err = stem::audio::pitch_batch(
-        keel::MatRef<keel::f64>(x.viewDouble(scratch), numSamples, numChan), fs, pitchOpts,
+        keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), numSamples, numChan), fs, pitchOpts,
         keel::MutMatRef<keel::f64>(
-            keel::MutArrayRef<keel::f64>(out.doubleDataMut(), numFrames * numChan),
+            keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), numFrames * numChan),
             numFrames, numChan),
-        wantLoc ? keel::MutArrayRef<keel::f64>(locVal.doubleDataMut(), numFrames)
+        wantLoc ? keel::MutArrayRef<keel::f64>(locVal.dataMut<keel::f64>(), numFrames)
                 : keel::MutArrayRef<keel::f64>{},
         scratch.allocator());
     if (outs.size() >= 1u) {
@@ -159,7 +160,7 @@ Value harmonicRatio(const Value &x, const Value &fsVal, keel::ArrayRef<Value> op
         argcheck::requireRealFloat(winVal, "harmonicRatio", "Window", 3,
                                    argcheck::Attr::NonemptyVector | argcheck::Attr::Finite, wv);
         winLen = winVal.numel();
-        winRef = winVal.viewDouble(scratch);
+        winRef = coerce::viewDouble(winVal, scratch);
     }
     if (winLen < 2u)
         throw Error("harmonicRatio: Window length must be at least 2.",
@@ -191,7 +192,7 @@ Value harmonicRatio(const Value &x, const Value &fsVal, keel::ArrayRef<Value> op
 
     keel::Array<keel::f64> hrBuf(numFrames * numChan, 0.0, scratch.allocator());
     keel::discard(stem::audio::harmonic_ratio_batch(
-        keel::MatRef<keel::f64>(x.viewDouble(scratch), numSamples, numChan), fs, winRef, ovlParam,
+        keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), numSamples, numChan), fs, winRef, ovlParam,
         keel::MutMatRef<keel::f64>(hrBuf.as_mut_ref(), numFrames, numChan), scratch.allocator()));
     return fromBuffer(Dims{numFrames, numChan}, hrBuf.as_ref(), outType, mr);
 }

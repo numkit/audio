@@ -160,7 +160,7 @@ TEST(FlacCodecTest, SyntheticStreamDecode) {
     EXPECT_EQ(data.dims().rows(), N);
     EXPECT_EQ(data.dims().cols(), 2u);
 
-    const double *y = data.doubleData();
+    const double *y = data.data<keel::f64>();
     for (keel::u32 i = 0; i < N; ++i) {
         EXPECT_NEAR(y[0 * N + i], static_cast<double>(left[i]) / 32768.0, 0.0001);
         EXPECT_NEAR(y[1 * N + i], static_cast<double>(right[i]) / 32768.0, 0.0001);

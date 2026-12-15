@@ -21,6 +21,7 @@
 #include <numkit/value/value.hpp>
 #include <numkit/value/value_type.hpp>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::audio {
 
@@ -117,7 +118,7 @@ InputData prepareInput(keel::Allocator *mr,
                     0, 0, fn, "", keel::format("numkit:{}:insufficientSignalLength", fn));
 
     keel::ArenaTemp xScratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(xScratch);
+    const auto xv = coerce::viewDouble(x, xScratch);
 
     const keel::f64 fs = f.toScalar();
     const keel::usize xLen = x.dims().rows();
@@ -169,7 +170,7 @@ InputData prepareInput(keel::Allocator *mr,
                         0, 0, fn, "", keel::format("numkit:{}:notLessEqual", fn));
         keel::ArenaTemp wScratch = keel::get_scratch(mr);
         winLen = wn;
-        win.assign(W.viewDouble(wScratch));
+        win.assign(coerce::viewDouble(W, wScratch));
     }
 
     keel::usize overlap = 0u;
@@ -215,7 +216,7 @@ InputData prepareInput(keel::Allocator *mr,
         if (R.numel() != 2u)
             throw Error(keel::format("{}: input Range must be a 1-by-2 row vector.", fn),
                         0, 0, fn, "", keel::format("numkit:{}:expectedRow", fn));
-        const auto rv = R.viewDouble(xScratch);
+        const auto rv = coerce::viewDouble(R, xScratch);
         rLo = rv[0];
         rHi = rv[1];
         if (!keel::is_finite(rLo) || !keel::is_finite(rHi))
@@ -262,16 +263,16 @@ Value runBatchDescriptor(keel::Allocator *mr, const InputData &d, BatchFn &&call
     if (mBins == 0u || nFrames == 0u || nChan == 0u) return out;
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = d.X.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(d.X, scratch);
     if (d.wantSingle) {
         keel::discard(callBatch(xv, mBins, nFrames, nChan,
                         keel::MutMatRef<keel::f32>(
-                            keel::MutArrayRef<keel::f32>(out.singleDataMut(), nFrames * nChan),
+                            keel::MutArrayRef<keel::f32>(out.dataMut<keel::f32>(), nFrames * nChan),
                             nFrames, nChan)));
     } else {
         keel::discard(callBatch(xv, mBins, nFrames, nChan,
                         keel::MutMatRef<keel::f64>(
-                            keel::MutArrayRef<keel::f64>(out.doubleDataMut(), nFrames * nChan),
+                            keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), nFrames * nChan),
                             nFrames, nChan)));
     }
     return out;
@@ -284,7 +285,7 @@ Value runFreqDescriptor(const Value &x, const Value &f, keel::ArrayRef<Value> op
 {
     const StftOptions stft = parseStftOptions(opts, 2u, fnName, defaultMagnitude);
     const InputData d = prepareInput(mr, x, f, stft.magnitude, fnName, stft);
-    const keel::f64 *fd = d.F.doubleData();
+    const keel::f64 *fd = d.F.data<keel::f64>();
     return runBatchDescriptor(mr, d, [metric, fd](const keel::ArrayRef<keel::f64> xv,
                                                   keel::usize mBins,
                                                   keel::usize nFrames,
@@ -373,7 +374,7 @@ Value spectralRolloffPoint(const Value &x, const Value &f, keel::ArrayRef<Value>
     if (!d.isTime) {
         d.wantSingle = (f.type() == ValueType::SINGLE);
     }
-    const keel::f64 *fd = d.F.doubleData();
+    const keel::f64 *fd = d.F.data<keel::f64>();
     return runBatchDescriptor(mr, d, [fd, pct](const keel::ArrayRef<keel::f64> xv,
                                                keel::usize mBins,
                                                keel::usize nFrames,
@@ -456,7 +457,7 @@ void spectralFlux(const Value &x, const Value &f, keel::ArrayRef<Value> opts,
                     0, 0, "spectralFlux", "", "numkit:spectralFlux:BadInitialConditions");
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto icRef = (!timeForm && haveIc) ? ic->viewDouble(scratch) : keel::ArrayRef<keel::f64>{};
+    const auto icRef = (!timeForm && haveIc) ? coerce::viewDouble(*ic, scratch) : keel::ArrayRef<keel::f64>{};
     keel::Array<keel::f64> fluxBuf(nFrames * nChan, 0.0, scratch.allocator());
     keel::Array<keel::f64> fcBuf(wantFc ? (mBins * nChan) : 0u, 0.0, scratch.allocator());
     const auto fcMat = wantFc ? keel::MutMatRef<keel::f64>(fcBuf.as_mut_ref(), mBins, nChan)
@@ -464,12 +465,12 @@ void spectralFlux(const Value &x, const Value &f, keel::ArrayRef<Value> opts,
 
     if (d.X.isComplex()) {
         keel::discard(stem::audio::spectral_flux_batch(
-            d.X.viewComplex(scratch),
+            coerce::viewComplex(d.X, scratch),
             mBins, nFrames, nChan, p, icRef,
             keel::MutMatRef<keel::f64>(fluxBuf.as_mut_ref(), nFrames, nChan), fcMat));
     } else {
         keel::discard(stem::audio::spectral_flux_batch(
-            d.X.viewDouble(scratch), mBins, nFrames, nChan, p, icRef,
+            coerce::viewDouble(d.X, scratch), mBins, nFrames, nChan, p, icRef,
             keel::MutMatRef<keel::f64>(fluxBuf.as_mut_ref(), nFrames, nChan), fcMat));
     }
 

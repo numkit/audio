@@ -25,6 +25,7 @@
 #include <numkit/value/value_type.hpp>
 #include <numkit/value/value_factory.hpp>
 #include <numkit/value/struct_ops.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::audio {
 
@@ -85,7 +86,7 @@ void audioread(const Value &filename, const Value &samplesOrType, const Value &d
                         0, 0, "audioread", "", "numkit:audioread:samples");
         }
         keel::ArenaTemp sScratch = keel::get_scratch(mr);
-        const auto sv = s->viewDouble(sScratch);
+        const auto sv = coerce::viewDouble(*s, sScratch);
         const keel::f64 s0 = sv[0];
         const keel::f64 s1 = sv[1];
         if (!keel::is_finite(s0) || !keel::is_integer(s0) || s0 < 1.0 || s0 > 9007199254740991.0) {
@@ -138,22 +139,22 @@ void audioread(const Value &filename, const Value &samplesOrType, const Value &d
         switch (sampleType) {
             case keel::audiofile::SampleFormat::F64:
                 yOut = Value::matrixUninit(nf, nc, ValueType::DOUBLE, mr);
-                return keel::MutByteRef(reinterpret_cast<keel::u8 *>(yOut.doubleDataMut()),
+                return keel::MutByteRef(reinterpret_cast<keel::u8 *>(yOut.dataMut<keel::f64>()),
                                         nf * nc * sizeof(keel::f64));
             case keel::audiofile::SampleFormat::F32:
                 yOut = Value::matrixUninit(nf, nc, ValueType::SINGLE, mr);
-                return keel::MutByteRef(reinterpret_cast<keel::u8 *>(yOut.singleDataMut()),
+                return keel::MutByteRef(reinterpret_cast<keel::u8 *>(yOut.dataMut<keel::f32>()),
                                         nf * nc * sizeof(keel::f32));
             case keel::audiofile::SampleFormat::U8:
                 yOut = Value::matrixUninit(nf, nc, ValueType::UINT8, mr);
-                return keel::MutByteRef(yOut.uint8DataMut(), nf * nc);
+                return keel::MutByteRef(yOut.dataMut<keel::u8>(), nf * nc);
             case keel::audiofile::SampleFormat::I16:
                 yOut = Value::matrixUninit(nf, nc, ValueType::INT16, mr);
-                return keel::MutByteRef(reinterpret_cast<keel::u8 *>(yOut.int16DataMut()),
+                return keel::MutByteRef(reinterpret_cast<keel::u8 *>(yOut.dataMut<keel::i16>()),
                                         nf * nc * sizeof(keel::i16));
             case keel::audiofile::SampleFormat::I32:
                 yOut = Value::matrixUninit(nf, nc, ValueType::INT32, mr);
-                return keel::MutByteRef(reinterpret_cast<keel::u8 *>(yOut.int32DataMut()),
+                return keel::MutByteRef(reinterpret_cast<keel::u8 *>(yOut.dataMut<keel::i32>()),
                                         nf * nc * sizeof(keel::i32));
             case keel::audiofile::SampleFormat::I24:
             case keel::audiofile::SampleFormat::I8:
@@ -241,27 +242,27 @@ void audiowrite(const Value &filename, const Value &y, const Value &sampleRateVa
     keel::audiofile::AudioView view;
     if (y.type() == ValueType::UINT8) {
         view = keel::audiofile::AudioView::from_u8(
-            keel::ArrayRef<keel::u8>(y.uint8Data(), totalSamples),
+            keel::ArrayRef<keel::u8>(y.data<keel::u8>(), totalSamples),
             numFrames, nc32, sampleRate, keel::audiofile::ChannelLayout::Planar);
     } else if (y.type() == ValueType::INT8) {
         view = keel::audiofile::AudioView::from_i8(
-            keel::ArrayRef<keel::i8>(y.int8Data(), totalSamples),
+            keel::ArrayRef<keel::i8>(y.data<keel::i8>(), totalSamples),
             numFrames, nc32, sampleRate, keel::audiofile::ChannelLayout::Planar);
     } else if (y.type() == ValueType::INT16) {
         view = keel::audiofile::AudioView::from_i16(
-            keel::ArrayRef<keel::i16>(y.int16Data(), totalSamples),
+            keel::ArrayRef<keel::i16>(y.data<keel::i16>(), totalSamples),
             numFrames, nc32, sampleRate, keel::audiofile::ChannelLayout::Planar);
     } else if (y.type() == ValueType::INT32) {
         view = keel::audiofile::AudioView::from_i32(
-            keel::ArrayRef<keel::i32>(y.int32Data(), totalSamples),
+            keel::ArrayRef<keel::i32>(y.data<keel::i32>(), totalSamples),
             numFrames, nc32, sampleRate, keel::audiofile::ChannelLayout::Planar);
     } else if (bitsPerSample == 32u && y.type() == ValueType::SINGLE) {
         view = keel::audiofile::AudioView::from_f32(
-            keel::ArrayRef<keel::f32>(y.singleData(), totalSamples),
+            keel::ArrayRef<keel::f32>(y.data<keel::f32>(), totalSamples),
             numFrames, nc32, sampleRate, keel::audiofile::ChannelLayout::Planar);
     } else {
         view = keel::audiofile::AudioView::from_f64(
-            y.viewDouble(scratch),
+            coerce::viewDouble(y, scratch),
             numFrames, nc32, sampleRate, keel::audiofile::ChannelLayout::Planar);
     }
 
@@ -370,7 +371,7 @@ void midiread(const Value &filename, const FsContext *fs,
     if (n > 0u) {
         keel::discard(keel::audiofile::midi_notes_to_matrix(
             notes.as_ref(),
-            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(mat.doubleDataMut(), n * 6u), n, 6u),
+            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(mat.dataMut<keel::f64>(), n * 6u), n, 6u),
             1u));
     }
     if (outs.size() >= 1u) outs[0] = keel::move(mat);
@@ -423,7 +424,7 @@ void midiwrite(const Value &filename, const Value &notesVal, const Value &tpqnAr
     opts.tempo_bpm = tempo;
 
     auto res = keel::audiofile::encode_midi_matrix(
-        notesVal.viewMatDouble(scratch), opts, 1u, scratch.allocator());
+        coerce::viewMatDouble(notesVal, scratch), opts, 1u, scratch.allocator());
     if (!res)
         throw Error("midiwrite: failed to encode MIDI notes",
                     0, 0, "midiwrite", "", "numkit:midiwrite:encode");
@@ -496,7 +497,7 @@ Value midicontrols(keel::ArrayRef<Value> opts, keel::Allocator *mr)
         initBuf.assign(nCtrl, initPos->toScalar());
         initRef = initBuf.as_ref();
     } else if (initPos->numel() == nCtrl) {
-        initRef = initPos->viewDouble(scratch);
+        initRef = coerce::viewDouble(*initPos, scratch);
     } else {
         throw Error("midicontrols: initialValues size must be 1 or match controlNumbers.",
                     0, 0, "midicontrols", "", "numkit:midicontrols:sizeMismatch");

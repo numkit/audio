@@ -4,6 +4,7 @@
 #include <numkit/bundle/standard_engine.hpp>
 #include <numkit/sys/vfs.hpp>
 #include <keel/fs.h>
+#include <keel/array.h>
 #include <cstring>
 #include <vector>
 #include <numkit/value/subscripts.hpp>
@@ -183,7 +184,7 @@ private:
 TEST_F(AudioE2EIoTest, VfsStreamingReadsOnlyRequestedSlice) {
     const keel::usize N = 50000;
     Value y = Value::matrix(N, 2, ValueType::DOUBLE);
-    keel::f64 *p = y.doubleDataMut();
+    keel::f64 *p = y.dataMut<keel::f64>();
     for (keel::usize i = 0; i < N; ++i) {
         p[0 * N + i] = static_cast<keel::f64>(i % 1000) / 1000.0 - 0.5;
         p[1 * N + i] = 0.25;
@@ -213,7 +214,7 @@ TEST_F(AudioE2EIoTest, VfsStreamingReadsOnlyRequestedSlice) {
     ASSERT_EQ(seg.dims().rows(), 100u);
     ASSERT_EQ(seg.dims().cols(), 2u);
     for (keel::usize i = 0; i < 100; ++i) {
-        EXPECT_NEAR(seg.doubleData()[0 * 100 + i], p[0 * N + 20000 + i], 1e-4);
-        EXPECT_NEAR(seg.doubleData()[1 * 100 + i], 0.25, 1e-4);
+        EXPECT_NEAR(seg.data<keel::f64>()[0 * 100 + i], p[0 * N + 20000 + i], 1e-4);
+        EXPECT_NEAR(seg.data<keel::f64>()[1 * 100 + i], 0.25, 1e-4);
     }
 }

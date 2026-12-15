@@ -50,7 +50,7 @@ TEST(AudioRobustnessTest, ExtremeSampleRatesAndMultiChannel) {
     engine.registerVirtualFS(keel::move(fs));
 
     Value y = Value::matrix(N, C, ValueType::DOUBLE);
-    double *p = y.doubleDataMut();
+    double *p = y.dataMut<keel::f64>();
     for (keel::usize c = 0; c < C; ++c) {
         for (keel::usize t = 0; t < N; ++t) {
             p[c * N + t] = 0.1 * (c + 1);
@@ -64,7 +64,7 @@ TEST(AudioRobustnessTest, ExtremeSampleRatesAndMultiChannel) {
     Value decVal = engine.eval("dec");
     EXPECT_EQ(decVal.dims().rows(), N);
     EXPECT_EQ(decVal.dims().cols(), C);
-    const double *dec = decVal.doubleData();
+    const double *dec = decVal.data<keel::f64>();
     for (keel::usize c = 0; c < C; ++c) {
         for (keel::usize t = 0; t < N; ++t) {
             EXPECT_NEAR(dec[c * N + t], 0.1 * (c + 1), 0.0001);

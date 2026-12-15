@@ -18,6 +18,7 @@
 #include <numkit/value/value.hpp>
 #include <numkit/value/value_type.hpp>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::audio {
 
@@ -97,7 +98,7 @@ void melSpectrogram(const Value &x, const Value &fsVal, keel::ArrayRef<Value> op
         argcheck::requireRealFloat(winVal, "melSpectrogram", "Window", 3,
                                    argcheck::Attr::NonemptyVector | argcheck::Attr::Finite, wv);
         winLen = winVal.numel();
-        melOpts.window = winVal.viewDouble(scratch);
+        melOpts.window = coerce::viewDouble(winVal, scratch);
     }
     if (winLen == 0u)
         throw Error("melSpectrogram: Window length must be at least 1.",
@@ -138,12 +139,12 @@ void melSpectrogram(const Value &x, const Value &fsVal, keel::ArrayRef<Value> op
     Value T = Value::matrix(numFrames, numFrames == 0u ? 0u : 1u, ValueType::DOUBLE, mr);
 
     if (m > 0u) {
-        const auto xRef = (numSamples * numChan > 0u) ? x.viewDouble(scratch) : keel::ArrayRef<keel::f64>{};
+        const auto xRef = (numSamples * numChan > 0u) ? coerce::viewDouble(x, scratch) : keel::ArrayRef<keel::f64>{};
         keel::discard(stem::audio::mel_spectrogram_batch(
             keel::MatRef<keel::f64>(xRef, numSamples, numChan), fs, melOpts,
             keel::MutVolRef<keel::f64>(sBuf.as_mut_ref(), m, numFrames, numChan),
-            keel::MutArrayRef<keel::f64>(F.doubleDataMut(), m),
-            numFrames > 0u ? keel::MutArrayRef<keel::f64>(T.doubleDataMut(), numFrames)
+            keel::MutArrayRef<keel::f64>(F.dataMut<keel::f64>(), m),
+            numFrames > 0u ? keel::MutArrayRef<keel::f64>(T.dataMut<keel::f64>(), numFrames)
                            : keel::MutArrayRef<keel::f64>{},
             scratch.allocator()));
     }
@@ -203,8 +204,8 @@ void audioDelta(const Value &x, const Value &windowLength, const Value &initialC
 
     const bool wantFc = (outs.size() >= 2u);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xRef = x.viewDouble(scratch);
-    const auto ziRef = ic ? ic->viewDouble(scratch) : keel::ArrayRef<keel::f64>{};
+    const auto xRef = coerce::viewDouble(x, scratch);
+    const auto ziRef = ic ? coerce::viewDouble(*ic, scratch) : keel::ArrayRef<keel::f64>{};
     keel::Array<keel::f64> zfBuf(wantFc ? (stateLen * cols) : 0u, 0.0, scratch.allocator());
     const auto zfMat = wantFc
         ? keel::MutMatRef<keel::f64>(zfBuf.as_mut_ref(), stateLen, cols)
@@ -215,7 +216,7 @@ void audioDelta(const Value &x, const Value &windowLength, const Value &initialC
         keel::discard(stem::audio::audio_delta_batch(
             keel::MatRef<keel::f64>(xRef, rows, cols), l, ziRef,
             keel::MutMatRef<keel::f64>(
-                keel::MutArrayRef<keel::f64>(out.doubleDataMut(), rows * cols), rows, cols),
+                keel::MutArrayRef<keel::f64>(out.dataMut<keel::f64>(), rows * cols), rows, cols),
             zfMat, scratch.allocator()));
         if (outs.size() >= 1u) outs[0] = keel::move(out);
     } else {
