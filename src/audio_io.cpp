@@ -23,6 +23,7 @@
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
 #include <numkit/value/value_type.hpp>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::audio {
 
@@ -507,7 +508,7 @@ Value midicontrols(keel::ArrayRef<Value> opts, keel::Allocator *mr)
     Value st = Value::structure(mr);
     st.field("__nk_midicontrols__") = Value::scalar(1.0, mr);
     st.field("Controls") = hasCtrls ? *ctrlPos : Value::matrix(0u, 0u, ValueType::DOUBLE, mr);
-    st.field("Values") = Value::fromBuffer(Dims{1u, nCtrl}, quantBuf.as_ref(), ValueType::DOUBLE, mr);
+    st.field("Values") = fromBuffer(Dims{1u, nCtrl}, quantBuf.as_ref(), ValueType::DOUBLE, mr);
     st.field("OutputMode") = Value::fromString(rawmidi ? "rawmidi" : "normalized", mr);
     return st;
 }

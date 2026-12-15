@@ -17,6 +17,7 @@
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
 #include <numkit/value/value_type.hpp>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::audio {
 
@@ -192,7 +193,7 @@ Value harmonicRatio(const Value &x, const Value &fsVal, keel::ArrayRef<Value> op
     keel::discard(stem::audio::harmonic_ratio_batch(
         keel::MatRef<keel::f64>(x.viewDouble(scratch), numSamples, numChan), fs, winRef, ovlParam,
         keel::MutMatRef<keel::f64>(hrBuf.as_mut_ref(), numFrames, numChan), scratch.allocator()));
-    return Value::fromBuffer(Dims{numFrames, numChan}, hrBuf.as_ref(), outType, mr);
+    return fromBuffer(Dims{numFrames, numChan}, hrBuf.as_ref(), outType, mr);
 }
 
 } // namespace numkit::audio

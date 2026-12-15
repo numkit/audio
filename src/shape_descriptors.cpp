@@ -20,6 +20,7 @@
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
 #include <numkit/value/value_type.hpp>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::audio {
 
@@ -243,9 +244,9 @@ InputData prepareInput(keel::Allocator *mr,
         d.F = Value::matrix(0u, 1u, ValueType::DOUBLE, mr);
     } else {
         d.numFrames = stftRes->num_frames;
-        d.X = Value::fromBuffer(Dims{stftRes->num_bins, stftRes->num_frames * numChan},
+        d.X = fromBuffer(Dims{stftRes->num_bins, stftRes->num_frames * numChan},
                                 stftRes->x.as_ref(), ValueType::DOUBLE, mr);
-        d.F = Value::fromBuffer(Dims{stftRes->num_bins, 1u},
+        d.F = fromBuffer(Dims{stftRes->num_bins, 1u},
                                 stftRes->f.as_ref(), ValueType::DOUBLE, mr);
     }
     return d;
@@ -473,10 +474,10 @@ void spectralFlux(const Value &x, const Value &f, keel::ArrayRef<Value> opts,
     }
 
     if (!outs.empty()) {
-        outs[0] = Value::fromBuffer(Dims{nFrames, nChan}, fluxBuf.as_ref(), outType, mr);
+        outs[0] = fromBuffer(Dims{nFrames, nChan}, fluxBuf.as_ref(), outType, mr);
     }
     if (wantFc) {
-        outs[1] = Value::fromBuffer(Dims{mBins, nChan}, fcBuf.as_ref(), outType, mr);
+        outs[1] = fromBuffer(Dims{mBins, nChan}, fcBuf.as_ref(), outType, mr);
     }
 }
 

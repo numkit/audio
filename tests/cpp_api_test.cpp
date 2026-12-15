@@ -5,6 +5,8 @@
 #include <numkit/audio.hpp>
 #include <numkit/sys/fs_context.hpp>
 #include <numkit/value/error.hpp>
+#include <numkit/value/subscripts.hpp>
+#include <numkit/value/value_factory.hpp>
 
 #include "test_vfs.hpp"
 
@@ -26,7 +28,7 @@ Value makeSine(keel::f64 freqHz, keel::f64 fs, keel::f64 durationSec)
     for (keel::usize i = 0u; i < n; ++i) {
         samples[i] = std::sin(kTwoPi * freqHz * static_cast<keel::f64>(i) / fs);
     }
-    return Value::fromCol(keel::ArrayRef<keel::f64>(samples.data(), samples.size()));
+    return numkit::fromCol(keel::ArrayRef<keel::f64>(samples.data(), samples.size()));
 }
 
 } // namespace
@@ -52,7 +54,7 @@ TEST(AudioCppApiTest, SpectralDescriptorsAndFluxMultiOutput)
 
     const Value sc = audio::spectralCentroid(sig, fs);
     EXPECT_GT(sc.dims().rows(), 1u);
-    EXPECT_NEAR(sc.elemAsDouble(0u), 1000.0, 40.0);
+    EXPECT_NEAR(numkit::elemAsDouble(sc, 0u), 1000.0, 40.0);
 
     const Value ro = audio::spectralRolloffPoint(sig, fs, {Value::scalar(0.95)});
     EXPECT_EQ(ro.dims().rows(), sc.dims().rows());
@@ -72,7 +74,7 @@ TEST(AudioCppApiTest, SpectralDescriptorsAndFluxMultiOutput)
     auto [flux2, fc] = audio::spectralFlux<2>(X, F);
     EXPECT_EQ(flux2.dims().cols(), 1u);
     EXPECT_EQ(fc.dims().rows(), 3u);
-    EXPECT_NEAR(fc.elemAsDouble(0u), 2.0, 1e-12);
+    EXPECT_NEAR(numkit::elemAsDouble(fc, 0u), 2.0, 1e-12);
 }
 
 TEST(AudioCppApiTest, MelSpectrogramDeltaAndCepstral)
@@ -113,7 +115,7 @@ TEST(AudioCppApiTest, PitchAndHarmonicRatio)
 
     const Value f0 = audio::pitch(sig, fs, {Value::fromString("Method"), Value::fromString("CEP")});
     EXPECT_GT(f0.numel(), 0u);
-    EXPECT_NEAR(f0.elemAsDouble(f0.numel() / 2u), 220.0, 15.0);
+    EXPECT_NEAR(numkit::elemAsDouble(f0, f0.numel() / 2u), 220.0, 15.0);
 
     const Value hr = audio::harmonicRatio(sig, fs);
     EXPECT_GT(hr.numel(), 0u);

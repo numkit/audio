@@ -19,6 +19,7 @@
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
 #include <numkit/value/value_type.hpp>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::audio {
 
@@ -201,9 +202,9 @@ void runCepstralPipe(const Value &x,
                 : keel::MutArrayRef<keel::f64>{},
         scratch.allocator()));
 
-    if (outs.size() >= 1u) outs[0] = Value::fromBuffer(outDims, cBuf.as_ref(), outType, mr);
-    if (wantDelta) outs[1] = Value::fromBuffer(outDims, dBuf.as_ref(), outType, mr);
-    if (wantDeltaDelta) outs[2] = Value::fromBuffer(outDims, ddBuf.as_ref(), outType, mr);
+    if (outs.size() >= 1u) outs[0] = fromBuffer(outDims, cBuf.as_ref(), outType, mr);
+    if (wantDelta) outs[1] = fromBuffer(outDims, dBuf.as_ref(), outType, mr);
+    if (wantDeltaDelta) outs[2] = fromBuffer(outDims, ddBuf.as_ref(), outType, mr);
     if (wantLoc) outs[3] = keel::move(locVal);
 }
 

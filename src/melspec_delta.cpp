@@ -17,6 +17,7 @@
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
 #include <numkit/value/value_type.hpp>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::audio {
 
@@ -147,7 +148,7 @@ void melSpectrogram(const Value &x, const Value &fsVal, keel::ArrayRef<Value> op
             scratch.allocator()));
     }
 
-    Value S = Value::fromBuffer(sDims, sBuf.as_ref(), outType, mr);
+    Value S = fromBuffer(sDims, sBuf.as_ref(), outType, mr);
     if (outs.size() >= 1u) outs[0] = keel::move(S);
     if (outs.size() >= 2u) outs[1] = keel::move(F);
     if (outs.size() >= 3u) outs[2] = keel::move(T);
@@ -223,11 +224,11 @@ void audioDelta(const Value &x, const Value &windowLength, const Value &initialC
             keel::MatRef<keel::f64>(xRef, rows, cols), l, ziRef,
             keel::MutMatRef<keel::f64>(yBuf.as_mut_ref(), rows, cols),
             zfMat, scratch.allocator()));
-        if (outs.size() >= 1u) outs[0] = Value::fromBuffer(d, yBuf.as_ref(), ValueType::SINGLE, mr);
+        if (outs.size() >= 1u) outs[0] = fromBuffer(d, yBuf.as_ref(), ValueType::SINGLE, mr);
     }
 
     if (wantFc) {
-        outs[1] = Value::fromBuffer(Dims{stateLen, cols}, zfBuf.as_ref(), outType, mr);
+        outs[1] = fromBuffer(Dims{stateLen, cols}, zfBuf.as_ref(), outType, mr);
     }
 }
 

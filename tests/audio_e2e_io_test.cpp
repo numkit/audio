@@ -6,6 +6,7 @@
 #include <keel/fs.h>
 #include <cstring>
 #include <vector>
+#include <numkit/value/subscripts.hpp>
 
 using namespace numkit;
 
@@ -36,17 +37,17 @@ TEST_F(AudioE2EIoTest, WavFullWorkflow) {
     engine_->eval("audiowrite('e2e_audio.wav', y, Fs, 'Title', 'Sine440', 'Artist', 'E2E Test');");
 
     engine_->eval("info = audioinfo('e2e_audio.wav');");
-    EXPECT_DOUBLE_EQ(engine_->eval("info.SampleRate").elemAsDouble(0), 44100.0);
-    EXPECT_DOUBLE_EQ(engine_->eval("info.NumChannels").elemAsDouble(0), 2.0);
-    EXPECT_DOUBLE_EQ(engine_->eval("info.TotalSamples").elemAsDouble(0), 1000.0);
+    EXPECT_DOUBLE_EQ(elemAsDouble(engine_->eval("info.SampleRate"), 0), 44100.0);
+    EXPECT_DOUBLE_EQ(elemAsDouble(engine_->eval("info.NumChannels"), 0), 2.0);
+    EXPECT_DOUBLE_EQ(elemAsDouble(engine_->eval("info.TotalSamples"), 0), 1000.0);
 
     engine_->eval("[y_read, Fs_read] = audioread('e2e_audio.wav');");
-    EXPECT_DOUBLE_EQ(engine_->eval("Fs_read").elemAsDouble(0), 44100.0);
-    EXPECT_DOUBLE_EQ(engine_->eval("size(y_read, 1)").elemAsDouble(0), 1000.0);
-    EXPECT_DOUBLE_EQ(engine_->eval("size(y_read, 2)").elemAsDouble(0), 2.0);
+    EXPECT_DOUBLE_EQ(elemAsDouble(engine_->eval("Fs_read"), 0), 44100.0);
+    EXPECT_DOUBLE_EQ(elemAsDouble(engine_->eval("size(y_read, 1)"), 0), 1000.0);
+    EXPECT_DOUBLE_EQ(elemAsDouble(engine_->eval("size(y_read, 2)"), 0), 2.0);
 
     engine_->eval("[y_sub, Fs_sub] = audioread('e2e_audio.wav', [100, 199]);");
-    EXPECT_DOUBLE_EQ(engine_->eval("size(y_sub, 1)").elemAsDouble(0), 100.0);
+    EXPECT_DOUBLE_EQ(elemAsDouble(engine_->eval("size(y_sub, 1)"), 0), 100.0);
 }
 
 TEST_F(AudioE2EIoTest, AiffWorkflow) {
@@ -56,12 +57,12 @@ TEST_F(AudioE2EIoTest, AiffWorkflow) {
     engine_->eval("audiowrite('e2e_audio.aiff', y, Fs, 'BitsPerSample', 24);");
 
     engine_->eval("info = audioinfo('e2e_audio.aiff');");
-    EXPECT_NEAR(engine_->eval("info.SampleRate").elemAsDouble(0), 48000.0, 0.1);
-    EXPECT_DOUBLE_EQ(engine_->eval("info.BitsPerSample").elemAsDouble(0), 24.0);
+    EXPECT_NEAR(elemAsDouble(engine_->eval("info.SampleRate"), 0), 48000.0, 0.1);
+    EXPECT_DOUBLE_EQ(elemAsDouble(engine_->eval("info.BitsPerSample"), 0), 24.0);
 
     engine_->eval("[y_read, Fs_read] = audioread('e2e_audio.aiff');");
-    EXPECT_NEAR(engine_->eval("Fs_read").elemAsDouble(0), 48000.0, 0.1);
-    EXPECT_DOUBLE_EQ(engine_->eval("size(y_read, 1)").elemAsDouble(0), 500.0);
+    EXPECT_NEAR(elemAsDouble(engine_->eval("Fs_read"), 0), 48000.0, 0.1);
+    EXPECT_DOUBLE_EQ(elemAsDouble(engine_->eval("size(y_read, 1)"), 0), 500.0);
 }
 
 TEST_F(AudioE2EIoTest, AuWorkflow) {
@@ -71,11 +72,11 @@ TEST_F(AudioE2EIoTest, AuWorkflow) {
     engine_->eval("audiowrite('e2e_audio.au', y, Fs, 'BitsPerSample', 16);");
 
     engine_->eval("info = audioinfo('e2e_audio.au');");
-    EXPECT_DOUBLE_EQ(engine_->eval("info.SampleRate").elemAsDouble(0), 16000.0);
+    EXPECT_DOUBLE_EQ(elemAsDouble(engine_->eval("info.SampleRate"), 0), 16000.0);
 
     engine_->eval("[y_read, Fs_read] = audioread('e2e_audio.au');");
-    EXPECT_DOUBLE_EQ(engine_->eval("Fs_read").elemAsDouble(0), 16000.0);
-    EXPECT_DOUBLE_EQ(engine_->eval("size(y_read, 1)").elemAsDouble(0), 300.0);
+    EXPECT_DOUBLE_EQ(elemAsDouble(engine_->eval("Fs_read"), 0), 16000.0);
+    EXPECT_DOUBLE_EQ(elemAsDouble(engine_->eval("size(y_read, 1)"), 0), 300.0);
 }
 
 TEST_F(AudioE2EIoTest, MidiWorkflow) {
@@ -85,12 +86,12 @@ TEST_F(AudioE2EIoTest, MidiWorkflow) {
     engine_->eval("midiwrite('e2e_music.mid', notes, 480, 120);");
 
     engine_->eval("minfo = midiinfo('e2e_music.mid');");
-    EXPECT_DOUBLE_EQ(engine_->eval("minfo.TotalNotes").elemAsDouble(0), 3.0);
-    EXPECT_DOUBLE_EQ(engine_->eval("minfo.InitialTempoBpm").elemAsDouble(0), 120.0);
+    EXPECT_DOUBLE_EQ(elemAsDouble(engine_->eval("minfo.TotalNotes"), 0), 3.0);
+    EXPECT_DOUBLE_EQ(elemAsDouble(engine_->eval("minfo.InitialTempoBpm"), 0), 120.0);
 
     engine_->eval("[notes_read, info_read] = midiread('e2e_music.mid');");
-    EXPECT_DOUBLE_EQ(engine_->eval("size(notes_read, 1)").elemAsDouble(0), 3.0);
-    EXPECT_DOUBLE_EQ(engine_->eval("size(notes_read, 2)").elemAsDouble(0), 6.0);
+    EXPECT_DOUBLE_EQ(elemAsDouble(engine_->eval("size(notes_read, 1)"), 0), 3.0);
+    EXPECT_DOUBLE_EQ(elemAsDouble(engine_->eval("size(notes_read, 2)"), 0), 6.0);
 }
 
 TEST_F(AudioE2EIoTest, RejectsEmptyAndInvalidParameters) {
@@ -200,14 +201,14 @@ TEST_F(AudioE2EIoTest, VfsStreamingReadsOnlyRequestedSlice) {
     engine_->eval("info = audioinfo('streamfs:big.wav');");
     EXPECT_EQ(fsPtr->fullReadCalls, 0u);
     EXPECT_LT(fsPtr->totalBytesRead, 1024u);
-    EXPECT_DOUBLE_EQ(engine_->eval("info.TotalSamples").elemAsDouble(0), static_cast<double>(N));
+    EXPECT_DOUBLE_EQ(elemAsDouble(engine_->eval("info.TotalSamples"), 0), static_cast<double>(N));
     EXPECT_EQ(engine_->eval("info.Title").toString(), "BigTitle");
 
     fsPtr->totalBytesRead = 0;
     engine_->eval("[seg, fs_out] = audioread('streamfs:big.wav', [20001, 20100]);");
     EXPECT_EQ(fsPtr->fullReadCalls, 0u);
     EXPECT_LT(fsPtr->totalBytesRead, 2048u);
-    EXPECT_DOUBLE_EQ(engine_->eval("fs_out").elemAsDouble(0), 48000.0);
+    EXPECT_DOUBLE_EQ(elemAsDouble(engine_->eval("fs_out"), 0), 48000.0);
     Value seg = engine_->eval("seg");
     ASSERT_EQ(seg.dims().rows(), 100u);
     ASSERT_EQ(seg.dims().cols(), 2u);
