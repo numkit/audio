@@ -46,7 +46,7 @@ struct InputData {
 
 StftOptions parseStftOptions(keel::ArrayRef<Value> opts,
                              keel::usize baseArgIdx,
-                             const char *fn,
+                             keel::StringRef fn,
                              bool defaultMagnitude,
                              keel::f64 *thresholdOut = nullptr)
 {
@@ -85,7 +85,7 @@ InputData prepareInput(keel::Allocator *mr,
                        const Value &x,
                        const Value &f,
                        bool magnitude,
-                       const char *fn,
+                       keel::StringRef fn,
                        const StftOptions &opts)
 {
     argcheck::ArgVoice floatVoice;
@@ -279,7 +279,7 @@ Value runBatchDescriptor(keel::Allocator *mr, const InputData &d, BatchFn &&call
 }
 
 Value runFreqDescriptor(const Value &x, const Value &f, keel::ArrayRef<Value> opts,
-                        keel::Allocator *mr, const char *fnName,
+                        keel::Allocator *mr, keel::StringRef fnName,
                         stem::audio::SpectralFreqMetric metric,
                         bool defaultMagnitude = false)
 {
@@ -297,7 +297,7 @@ Value runFreqDescriptor(const Value &x, const Value &f, keel::ArrayRef<Value> op
 }
 
 Value runMagDescriptor(const Value &x, const Value &f, keel::ArrayRef<Value> opts,
-                       keel::Allocator *mr, const char *fnName,
+                       keel::Allocator *mr, keel::StringRef fnName,
                        stem::audio::SpectralMagMetric metric,
                        bool defaultMagnitude = false)
 {

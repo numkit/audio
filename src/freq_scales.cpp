@@ -28,7 +28,7 @@ using MelBatchF32Fn = keel::Error (*)(keel::ArrayRef<keel::f32>, stem::audio::Me
 using LoudnessBatchF64Fn = keel::Error (*)(keel::ArrayRef<keel::f64>, bool, keel::MutArrayRef<keel::f64>, keel::Allocator *);
 using LoudnessBatchF32Fn = keel::Error (*)(keel::ArrayRef<keel::f32>, bool, keel::MutArrayRef<keel::f32>, keel::Allocator *);
 
-stem::audio::MelStyle parseMelStyle(keel::ArrayRef<Value> opts, const char *fnName)
+stem::audio::MelStyle parseMelStyle(keel::ArrayRef<Value> opts, keel::StringRef fnName)
 {
     static constexpr argcheck::EnumChoice<stem::audio::MelStyle> kMelChoices[] = {
         {"oshaughnessy", stem::audio::MelStyle::Oshaughnessy},
@@ -42,7 +42,7 @@ stem::audio::MelStyle parseMelStyle(keel::ArrayRef<Value> opts, const char *fnNa
     return style;
 }
 
-Value applyScaleBatch(const Value &x, const char *fnName, keel::Allocator *mr,
+Value applyScaleBatch(const Value &x, keel::StringRef fnName, keel::Allocator *mr,
                       ScaleBatchF64Fn fn64, ScaleBatchF32Fn fn32)
 {
     argcheck::require(x, fnName, "x", 1, argcheck::kNumericLogical | argcheck::ClsEmp, argcheck::Attr::Real);
@@ -60,7 +60,7 @@ Value applyScaleBatch(const Value &x, const char *fnName, keel::Allocator *mr,
     return out;
 }
 
-Value applyMelBatch(const Value &x, keel::ArrayRef<Value> opts, const char *fnName,
+Value applyMelBatch(const Value &x, keel::ArrayRef<Value> opts, keel::StringRef fnName,
                     keel::Allocator *mr, MelBatchF64Fn fn64, MelBatchF32Fn fn32)
 {
     argcheck::require(x, fnName, "x", 1, argcheck::kNumericLogical | argcheck::ClsEmp, argcheck::Attr::Real);
@@ -79,7 +79,7 @@ Value applyMelBatch(const Value &x, keel::ArrayRef<Value> opts, const char *fnNa
     return out;
 }
 
-Value applyLoudnessBatch(const Value &x, const Value &standard, const char *fnName,
+Value applyLoudnessBatch(const Value &x, const Value &standard, keel::StringRef fnName,
                          keel::Allocator *mr, LoudnessBatchF64Fn fn64, LoudnessBatchF32Fn fn32)
 {
     argcheck::require(x, fnName, "x", 1, argcheck::kNumericLogical | argcheck::ClsEmp, argcheck::Attr::Real);

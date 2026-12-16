@@ -40,7 +40,7 @@ void runCepstralPipe(const Value &x,
                      keel::ArrayRef<Value> opts,
                      keel::MutArrayRef<Value> outs,
                      keel::Allocator *mr,
-                     const char *fnName,
+                     keel::StringRef fnName,
                      CepstralBatchFn pipeFn,
                      bool isGtcc)
 {
