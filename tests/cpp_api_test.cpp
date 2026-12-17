@@ -62,7 +62,7 @@ TEST(AudioCppApiTest, SpectralDescriptorsAndFluxMultiOutput)
 
     const Value flux1 = audio::spectralFlux(sig, fs);
     EXPECT_EQ(flux1.dims().rows(), sc.dims().rows());
-    EXPECT_THROW((audio::spectralFlux<2>(sig, fs)), numkit::Error);
+    EXPECT_THROW(keel::discard(audio::spectralFlux<2>(sig, fs)), numkit::Error);
 
     // Frequency-domain 2-output spectralFlux
     Value F = Value::matrix(3u, 1u);
@@ -101,7 +101,7 @@ TEST(AudioCppApiTest, MelSpectrogramDeltaAndCepstral)
     EXPECT_EQ(c3.dims().cols(), 11u);
     EXPECT_EQ(d3.dims().cols(), 11u);
     EXPECT_EQ(dd3.dims().cols(), 11u);
-    EXPECT_THROW(audio::mfcc(sig, fs, {Value::Empty}), numkit::Error);
+    EXPECT_THROW(keel::discard(audio::mfcc(sig, fs, {Value::Empty})), numkit::Error);
 
     const Value cc = audio::cepstralCoefficients(
         S, {Value::fromString("NumCoeffs"), Value::scalar(8.0),
