@@ -5,6 +5,7 @@
 #include <numkit/audio.hpp>
 #include <numkit/sys/fs_context.hpp>
 #include <numkit/value/error.hpp>
+#include <numkit/value/object.hpp>
 #include <numkit/value/subscripts.hpp>
 #include <numkit/value/value_factory.hpp>
 #include <numkit/value/struct_ops.hpp>
@@ -157,4 +158,20 @@ TEST(AudioCppApiTest, EngineFreeFsAudioAndMidiRoundtrip)
     EXPECT_EQ(mNotes.dims().rows(), 1u);
     EXPECT_DOUBLE_EQ(mNotes.data<keel::f64>()[2], 69.0);
     EXPECT_DOUBLE_EQ(numkit::structs::field(mInfo2, "TotalNotes").toScalar(), 1.0);
+}
+
+TEST(AudioCppApiTest, AudioDevInfoAndReaderDirectCppApi)
+{
+    const Value drvKey = Value::fromString("Driver");
+    const Value drvVal = Value::fromString("Dummy");
+    const Value infoArgs[2] = {drvKey, drvVal};
+    const Value info = audio::audiodevinfo(keel::ArrayRef<Value>(infoArgs, 2u));
+    EXPECT_TRUE(numkit::structs::hasField(info, "input"));
+    EXPECT_TRUE(numkit::structs::hasField(info, "output"));
+    EXPECT_GE(numkit::structs::field(info, "input").numel(), 1u);
+
+    const Value readerArgs[4] = {Value::scalar(48000.0), Value::scalar(256.0), drvKey, drvVal};
+    const Value reader = audio::audioDeviceReader(keel::ArrayRef<Value>(readerArgs, 4u));
+    EXPECT_TRUE(reader.isObject());
+    EXPECT_EQ(numkit::objects::classNameRef(reader), "audioDeviceReader");
 }

@@ -2,6 +2,8 @@
 //
 // Registration table and dynamic plugin entry point for numkit_audio.
 
+#include "audio_device_internal.hpp"
+
 #include <keel/ref.h>
 
 #include <numkit/audio.hpp>
@@ -52,6 +54,8 @@ constexpr BuiltinEntry kAudioBuiltins[] = {
     entryMultiFs<"audioread", 1u, 3u, 2u, &audioread>(),
     entry<"audiowrite", &audiowrite>(),
     entry<"audioinfo",  &audioinfo>(),
+    entry<"audiodevinfo", &audiodevinfo>(),
+    entry<"audioDeviceReader", &audioDeviceReader>(),
     entryMultiFs<"midiread", 1u, 1u, 2u, &midiread>(),
     entry<"midiwrite", &midiwrite, 2u>(),
     entry<"midiinfo",  &midiinfo>(),
@@ -62,6 +66,7 @@ constexpr BuiltinEntry kAudioBuiltins[] = {
 
 void install(PluginContext &ctx)
 {
+    ctx.registerClass(detail::makeAudioDeviceReaderClass());
     ctx.registerFunctions("audio", keel::ArrayRef<BuiltinEntry>(kAudioBuiltins));
 }
 

@@ -755,5 +755,32 @@ NUMKIT_AUDIO_API void midiwrite(const Value &filename, const Value &notes, const
 /// @see midiread, midiwrite, midiinfo
 [[nodiscard]] NUMKIT_AUDIO_API Value midicontrols(keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
+/// @brief Query available audio input and output devices for live streaming.
+///
+/// Supports `audiodevinfo()`, `audiodevinfo(IO)`, `audiodevinfo(IO, ID)`,
+/// `audiodevinfo(IO, name)`, `audiodevinfo(IO, ID, Fs, nBits, nChans)`, and
+/// optional trailing `"Driver", name` Name-Value pair (`"Auto"`, `"WASAPI"`,
+/// `"ASIO"`, `"ALSA"`, `"JACK"`, `"WebAudio"`, `"Dummy"`).
+///
+/// @param opts  Optional positional arguments (`IO`, `ID`/`name`, `Fs`, `nBits`, `nChans`)
+///              and trailing `"Driver", name` Name-Value pair.
+/// @param mr    Memory resource for output allocation (`nullptr` for process default).
+/// @return      Device info struct (`input`/`output` arrays), count scalar, device name,
+///              numeric device ID, or logical support flag depending on overload form.
+[[nodiscard]] NUMKIT_AUDIO_API Value audiodevinfo(keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+
+/// @brief Construct a real-time audio capture handle object backed by `keel::audiodevice`.
+///
+/// Accepts optional leading positional `SampleRate` and `SamplesPerFrame`, followed by
+/// Name-Value pairs including `"SampleRate"`, `"SamplesPerFrame"`, `"NumChannels"`,
+/// `"Device"`, `"Driver"`, `"BitDepth"`, `"OutputDataType"`, `"ChannelMappingSource"`,
+/// `"ChannelMapping"`, and `"Loopback"`.
+///
+/// @param opts  Optional leading `SampleRate`, `SamplesPerFrame`, and Name-Value property pairs.
+/// @param mr    Memory resource for output allocation (`nullptr` for process default).
+/// @return      Handle object (`audioDeviceReader`) supporting `reader()`, `[x, ov] = reader()`,
+///              `step`, `read`, `setup`, `release`, `reset`, `isLocked`, `getAudioDevices`, `info`, `delete`, and `isvalid`.
+[[nodiscard]] NUMKIT_AUDIO_API Value audioDeviceReader(keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
+
 /// @}
 } // namespace numkit::audio

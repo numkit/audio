@@ -12,7 +12,8 @@
     "melSpectrogram", "audioDelta",
     "cepstralCoefficients", "mfcc", "gtcc",
     "pitch", "harmonicRatio",
-    "audioread", "audiowrite", "audioinfo", "midiread", "midiwrite", "midiinfo", "midicontrols"
+    "audioread", "audiowrite", "audioinfo", "audiodevinfo", "audioDeviceReader",
+    "midiread", "midiwrite", "midiinfo", "midicontrols"
   ],
   "functions": [
     "hz2mel", "mel2hz", "hz2bark", "bark2hz", "hz2erb", "erb2hz", "phon2sone", "sone2phon",
@@ -21,6 +22,7 @@
     "melSpectrogram", "audioDelta",
     "cepstralCoefficients", "mfcc", "gtcc",
     "pitch", "harmonicRatio",
-    "audioread", "audiowrite", "audioinfo", "midiread", "midiwrite", "midiinfo", "midicontrols"
+    "audioread", "audiowrite", "audioinfo", "audiodevinfo", "audioDeviceReader",
+    "midiread", "midiwrite", "midiinfo", "midicontrols"
   ]
 }

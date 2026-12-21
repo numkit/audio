@@ -62,6 +62,7 @@ foreach(_keel_pair
     "KEEL:keel"
     "KEEL_FFT:fft"
     "KEEL_AUDIOFILE:audiofile"
+    "KEEL_AUDIODEVICE:audiodevice"
 )
     string(REPLACE ":" ";" _keel_parts "${_keel_pair}")
     list(GET _keel_parts 0 _keel_var)
@@ -101,6 +102,7 @@ endforeach()
 
 set(KEEL_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(KEEL_AUDIOFILE_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(KEEL_AUDIODEVICE_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(STEM_AUDIO_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 
 if(NOT TARGET keel::keel)
@@ -130,6 +132,21 @@ if(NOT TARGET keel::audiofile)
     FetchContent_MakeAvailable(keel_audiofile)
 endif()
 
+if(NOT TARGET keel::audiodevice)
+    find_package(keel_audiodevice QUIET CONFIG)
+    if(TARGET keel::keel_audiodevice AND NOT TARGET keel::audiodevice)
+        add_library(keel::audiodevice ALIAS keel::keel_audiodevice)
+    endif()
+endif()
+if(NOT TARGET keel::audiodevice)
+    FetchContent_Declare(
+        keel_audiodevice
+        GIT_REPOSITORY https://github.com/keelcpp/audiodevice.git
+        GIT_TAG        9a33e3129b0d2837b3c2b2f000de1ac2822ed90e
+    )
+    FetchContent_MakeAvailable(keel_audiodevice)
+endif()
+
 if(NOT TARGET stem::audio)
     find_package(stem_audio QUIET CONFIG)
     if(TARGET stem::stem_audio AND NOT TARGET stem::audio)
@@ -147,6 +164,8 @@ endif()
 
 # Flat plugin module: single target, no intermediate *_core archive
 add_library(numkit_audio SHARED
+    src/audio_device_info.cpp
+    src/audio_device_reader.cpp
     src/audio_io.cpp
     src/c_api.cpp
     src/cepstral.cpp
@@ -170,7 +189,7 @@ target_include_directories(numkit_audio
 
 target_link_libraries(numkit_audio
     PUBLIC numkit_value numkit_sys numkit_value_c
-    PRIVATE keel::audiofile stem::audio
+    PRIVATE keel::audiofile keel::audiodevice stem::audio
 )
 
 if(NUMKIT_WITH_SIMD)
