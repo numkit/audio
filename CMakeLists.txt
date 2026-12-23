@@ -35,7 +35,7 @@ if(NOT TARGET numkit_value)
     endif()
 endif()
 
-if(NOT TARGET numkit_value_c AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../value/src/c_api.cpp")
+if(NOT EMSCRIPTEN AND NOT NUMKIT_STATIC_PLUGINS AND NOT TARGET numkit_value_c AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../value/src/c_api.cpp")
     add_library(numkit_value_c SHARED "${CMAKE_CURRENT_SOURCE_DIR}/../value/src/c_api.cpp")
     add_library(numkit::value_c ALIAS numkit_value_c)
     target_compile_definitions(numkit_value_c PRIVATE NUMKIT_VALUE_C_BUILD=1)
@@ -112,7 +112,7 @@ if(NOT TARGET keel::keel)
     FetchContent_Declare(
         keel
         GIT_REPOSITORY https://github.com/keelcpp/keel.git
-        GIT_TAG        ffc0b82b0a55fbe262db18165edffe1beef98b2a
+        GIT_TAG        9fca13f46feece480aee6e5325fdb56726d644b5
     )
     FetchContent_MakeAvailable(keel)
 endif()
@@ -142,7 +142,7 @@ if(NOT TARGET keel::audiodevice)
     FetchContent_Declare(
         keel_audiodevice
         GIT_REPOSITORY https://github.com/keelcpp/audiodevice.git
-        GIT_TAG        9a33e3129b0d2837b3c2b2f000de1ac2822ed90e
+        GIT_TAG        ccddad5eccc58b20498c3a96865a2ab671b3209d
     )
     FetchContent_MakeAvailable(keel_audiodevice)
 endif()
@@ -162,8 +162,7 @@ if(NOT TARGET stem::audio)
     FetchContent_MakeAvailable(stem_audio)
 endif()
 
-# Flat plugin module: single target, no intermediate *_core archive
-add_library(numkit_audio SHARED
+set(AUDIO_SOURCES
     src/audio_device_info.cpp
     src/audio_device_reader.cpp
     src/audio_io.cpp
@@ -175,22 +174,46 @@ add_library(numkit_audio SHARED
     src/pitch_harmonics.cpp
     src/shape_descriptors.cpp
 )
-add_library(numkit::audio ALIAS numkit_audio)
 
-target_compile_definitions(numkit_audio PRIVATE NUMKIT_PLUGIN_BUILD=1)
+if(EMSCRIPTEN OR NUMKIT_STATIC_PLUGINS)
+    list(REMOVE_ITEM AUDIO_SOURCES src/c_api.cpp)
+    add_library(numkit_audio STATIC ${AUDIO_SOURCES})
+    add_library(numkit::audio ALIAS numkit_audio)
+    target_compile_definitions(numkit_audio
+        PUBLIC NUMKIT_AUDIO_STATIC=1
+        PRIVATE NUMKIT_PLUGIN_BUILD=1 NUMKIT_STATIC_PLUGIN=1
+    )
+    target_include_directories(numkit_audio
+        PUBLIC
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+            $<INSTALL_INTERFACE:include>
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
+    target_link_libraries(numkit_audio
+        PUBLIC numkit_value numkit_sys
+        PRIVATE keel::audiofile keel::audiodevice stem::audio
+    )
+else()
+    # Flat plugin module: single target, no intermediate *_core archive
+    add_library(numkit_audio SHARED ${AUDIO_SOURCES})
+    add_library(numkit::audio ALIAS numkit_audio)
 
-target_include_directories(numkit_audio
-    PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<INSTALL_INTERFACE:include>
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/src
-)
+    target_compile_definitions(numkit_audio PRIVATE NUMKIT_PLUGIN_BUILD=1)
 
-target_link_libraries(numkit_audio
-    PUBLIC numkit_value numkit_sys numkit_value_c
-    PRIVATE keel::audiofile keel::audiodevice stem::audio
-)
+    target_include_directories(numkit_audio
+        PUBLIC
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+            $<INSTALL_INTERFACE:include>
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
+
+    target_link_libraries(numkit_audio
+        PUBLIC numkit_value numkit_sys numkit_value_c
+        PRIVATE keel::audiofile keel::audiodevice stem::audio
+    )
+endif()
 
 if(NUMKIT_WITH_SIMD)
     target_compile_definitions(numkit_audio PUBLIC NUMKIT_WITH_SIMD=1)
